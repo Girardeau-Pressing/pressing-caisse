@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Connexion Salarié – NIAGARA PRESSING</title>
+    <style>
+        body {
+            margin:0;
+            font-family: system-ui, sans-serif;
+            background:#A6E6FF;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:flex-start;
+            height:100vh;
+            padding-top:20px;
+        }
+        .store-header {
+            width:100%;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            margin-bottom:20px;
+        }
+        .store-logo {
+            width:95%;
+            max-height:160px;
+            object-fit:contain;
+            background:transparent;
+            border-radius:6px;
+            margin-bottom:10px;
+        }
+        .store-name {
+            font-size:1.8rem;
+            font-weight:bold;
+            color:#005f73;
+            text-align:center;
+        }
+        .employees {
+            width:90%;
+            max-width:500px;
+            display:flex;
+            flex-direction:column;
+            gap:12px;
+            margin-top:10px;
+        }
+        .btn-emp {
+            padding:18px;
+            width:100%;
+            font-size:1.5rem;
+            border:none;
+            border-radius:12px;
+            background:#00A6A6;
+            color:white;
+            font-weight:bold;
+            cursor:pointer;
+        }
+        .btn-emp:active {
+            background:#008c8c;
+            transform:scale(0.98);
+        }
+        .admin-btn {
+            margin-top:auto;
+            margin-bottom:20px;
+            padding:10px 18px;
+            font-size:1.1rem;
+            background:#0b1120;
+            color:white;
+            border-radius:999px;
+            cursor:pointer;
+            border:none;
+        }
+    </style>
+</head>
+<body>
+    <div class="store-header">
+        <img id="store-logo" class="store-logo" src="" alt="logo magasin" style="display:none;">
+        <div id="store-name" class="store-name">MAGASIN</div>
+    </div>
+
+    <div id="employees-list" class="employees"></div>
+
+    <button class="admin-btn" onclick="goAdmin()">🔐 Administration</button>
+
+<script>
+const API = "http://localhost:3000/api";
+let store = null;
+let employees = [];
+
+async function init() {
+    await loadStore();
+    await loadEmployees();
+}
+
+async function loadStore() {
+    const res = await fetch(API + "/stores");
+    const stores = await res.json();
+    store = stores.find(s => s.is_default) || stores[0];
+
+    if (!store) return;
+
+    document.getElementById("store-name").textContent = store.nom || "Magasin";
+
+   const logo = document.getElementById("store-logo");
+logo.style.display = "block";
+
+if (store.logo_url) {
+    logo.src = API + "/stores/logo/" + store.id + "/" + encodeURIComponent(store.logo_url) + "?" + Date.now();
+    console.log("Logo affiché :", logo.src);
+} else {
+    logo.src = "no_logo.png"; // TODO: ajouter une image par défaut
+    console.log("Logo par défaut utilisé");
+    }
+}
+
+async function loadEmployees() {
+    const res = await fetch(API + "/employees");
+    employees = await res.json();
+
+    const list = document.getElementById("employees-list");
+    list.innerHTML = "";
+
+    const filtered = employees.filter(e =>
+        e.actif && (!store || (Array.isArray(e.stores) && e.stores.includes(store.id)))
+    );
+
+    filtered.forEach(e => {
+        const btn = document.createElement("button");
+        btn.className = "btn-emp";
+        const initial = e.nom ? (" " + e.nom.charAt(0).toUpperCase() + ".") : "";
+        btn.textContent = (e.prenom + " " + (e.nom || "")).toUpperCase();
+        btn.onclick = () => selectEmployee(e);
+        list.appendChild(btn);
+    });
+}
+
+function selectEmployee(emp) {
+    localStorage.setItem("employee_id", emp.id);
+    localStorage.setItem("employee_name", emp.prenom);
+    window.location.href = "accueil_caisse.html";
+}
+
+function goAdmin() {
+    window.location.href = "admin_login.html";
+}
+
+init();
+</script>
+</body>
+</html>
+
+
+
+

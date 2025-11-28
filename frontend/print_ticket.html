@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Impression Ticket Pressing</title>
+
+    <!-- JsBarcode pour code-barres -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f5f5f5;
+            padding: 10px;
+        }
+        .controls {
+            margin-bottom: 15px;
+        }
+        button {
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .primary { background:#2563eb; color:white; }
+        .secondary { background:#e5e7eb; }
+
+        .ticket, .duplicate {
+            background: white;
+            margin: 10px auto;
+            padding: 8px;
+            border: 1px solid #ddd;
+            width: 80mm; /* format thermique */
+        }
+
+        .ticket-body { font-size: 0.8rem; }
+
+        .ticket-header, .ticket-footer {
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+        }
+        th, td {
+            border-bottom: 1px solid #eee;
+            padding: 2px 0;
+        }
+        th {
+            border-top: 1px solid #000;
+            border-bottom: 1px solid #000;
+        }
+
+        .labels-container {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        /* ÉTIQUETTE : hauteur max 3 cm */
+        .label {
+            width: 80mm;
+            height: 3cm;
+            border: 1px dashed #666;
+            background: white;
+            margin-bottom: 4px;
+            padding: 4px;
+            font-size: 0.75rem;
+            box-sizing: border-box;
+        }
+        .label-line {
+            display:flex;
+            justify-content: space-between;
+        }
+
+        @media print {
+            body { background:white; padding:0; }
+            .controls { display:none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="controls">
+    <button class="secondary" onclick="location.href='index.html'">⬅ Retour</button>
+
+    <input type="number" id="ticket-id-input"
+           placeholder="N° ticket"
+           style="padding:4px; width:100px;">
+
+    <button class="primary" onclick="loadTicket()">Charger</button>
+    <button class="secondary" onclick="window.print()">🖨 Imprimer</button>
+
+    <span id="status-msg" style="margin-left:10px; font-size:0.8rem;"></span>
+</div>
+
+<div id="print-area">
+
+    <!-- Ticket client -->
+    <div id="ticket-client" class="ticket" style="display:none;"></div>
+
+    <!-- Duplicata pressing -->
+    <div id="ticket-duplicate" class="duplicate" style="display:none;"></div>
+
+    <!-- Étiquettes (sans code barre) -->
+    <div id="labels" class="labels-container" style="display:none;"></div>
+
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+let currentTicket = null;
+let currentLines = [];
+
+/* ---------------------------
+   CHARGEMENT TICKET
+---------------------------- */
+async function loadTicket() {
+    const id = document.getElementById("ticket-id-input").value.trim();
+    if (!id) return setStatus("Saisir un numéro.");
+
+    try {
+        setStatus("Chargement...");
+
+        // Ticket
+        const rDetail = await fetch(`${API}/tickets/${id}/detail`);
+        const detail = await rDetail.json();
+
+        if (!rDetail.ok) return setStatus("Ticket introuvable.");
+
+        // Lignes
+        const rLines = await fetch(`${API}/tickets/${id}/lines`);
+        const lines = await rLines.json();
+
+        currentTicket = detail;
+        currentLines = lines;
+
+        renderAll();
+        setStatus("OK");
+
+    } catch (err) {
+        console.error(err);
+        setStatus("Erreur chargement.");
+    }
+}
+
+function setStatus(msg) {
+    document.getElementById("status-msg").textContent = msg;
+}
+
+function hideAll() {
+    document.getElementById("ticket-client").style.display = "none";
+    document.getElementById("ticket-duplicate").style.display = "none";
+    document.getElementById("labels").style.display = "none";
+}
+
+/* ---------------------------
+   RENDU COMPLET
+---------------------------- */
+function renderAll() {
+    renderClientTicket();
+    renderDuplicateTicket();
+    renderLabels();
+    generateBarcodes();
+
+    document.getElementById("ticket-client").style.display = "block";
+    document.getElementById("ticket-duplicate").style.display = "block";
+    document.getElementById("labels").style.display = "block";
+}
+
+/* ---------------------------
+   FORMATAGE
+---------------------------- */
+function fmtMoney(v) { return Number(v || 0).toFixed(2); }
+function fmtDate(v) {
+    const d = new Date(v);
+    return d.toLocaleDateString();
+}
+function fmtDateTime(v) {
+    const d = new Date(v);
+    return d.toLocaleString();
+}
+
+/* ---------------------------
+   TICKET CLIENT
+---------------------------- */
+function renderClientTicket() {
+    const t = currentTicket;
+    const lines = currentLines;
+    const div = document.getElementById("ticket-client");
+
+    div.innerHTML = `
+        <div class="ticket-header">
+            <strong>${t.store_nom}</strong><br>
+            ${t.store_ville}<br>
+            ${t.store_telephone}
+        </div>
+
+        <svg id="barcode-ticket"></svg>
+
+        <div class="ticket-body">
+            <div><strong>Ticket client</strong> #${t.id}</div>
+            <div>Client : ${t.client_prenom} ${t.client_nom}</div>
+            <div>Déposé : ${fmtDateTime(t.created_at)}</div>
+            <div>Livraison : ${fmtDateTime(t.restitution_at)}</div>
+            <div>Articles : ${t.total_articles}</div>
+        </div>
+
+        <table>
+            <thead>
+                <tr><th>Art.</th><th>Prest.</th><th>Qté</th><th>TTC</th></tr>
+            </thead>
+            <tbody>
+                ${lines.map(l => `
+                    <tr>
+                        <td>${l.article_nom}</td>
+                        <td>${l.prestation_nom}</td>
+                        <td>${l.quantite}</td>
+                        <td>${fmtMoney(l.prix_ttc * l.quantite)}</td>
+                    </tr>
+                `).join("")}
+            </tbody>
+        </table>
+
+        <div class="ticket-footer">
+            TTC : ${fmtMoney(t.total_ttc)} €
+        </div>
+    `;
+}
+
+/* ---------------------------
+   DUPLICATA PRESSING
+---------------------------- */
+function renderDuplicateTicket() {
+    const t = currentTicket;
+    const lines = currentLines;
+    const div = document.getElementById("ticket-duplicate");
+
+    div.innerHTML = `
+        <div class="ticket-header">
+            <strong>${t.store_nom} – DUPLICATA</strong><br>
+            ${t.store_ville}<br>
+            ${t.store_telephone}
+        </div>
+
+        <svg id="barcode-duplicate"></svg>
+
+        <div class="ticket-body">
+            <div><strong>Ticket interne</strong> #${t.id}</div>
+            <div>${t.client_prenom} ${t.client_nom}</div>
+            <div>Déposé : ${fmtDateTime(t.created_at)}</div>
+            <div>Livraison : ${fmtDateTime(t.restitution_at)}</div>
+        </div>
+
+        <table>
+            <thead>
+                <tr><th>Art.</th><th>Prest.</th><th>Qté</th><th>HT</th><th>TTC</th></tr>
+            </thead>
+            <tbody>
+                ${lines.map(l => `
+                    <tr>
+                        <td>${l.article_nom}</td>
+                        <td>${l.prestation_nom}</td>
+                        <td>${l.quantite}</td>
+                        <td>${fmtMoney(l.prix_ht * l.quantite)}</td>
+                        <td>${fmtMoney(l.prix_ttc * l.quantite)}</td>
+                    </tr>
+                `).join("")}
+            </tbody>
+        </table>
+    `;
+}
+
+/* ---------------------------
+   ÉTIQUETTES (sans code-barres)
+---------------------------- */
+function renderLabels() {
+    const t = currentTicket;
+    const lines = currentLines;
+    const container = document.getElementById("labels");
+
+    container.innerHTML = "";
+
+    let total = 0;
+    lines.forEach(l => total += Number(l.quantite));
+
+    let index = 0;
+
+    lines.forEach(l => {
+        for (let i = 0; i < l.quantite; i++) {
+            index++;
+            const label = document.createElement("div");
+            label.className = "label";
+
+            const client3 = (t.client_nom || "").toUpperCase().substring(0, 3);
+
+            label.innerHTML = `
+                <div class="label-line">
+                    <span>#${t.id}</span>
+                    <span>${fmtDate(t.created_at)}</span>
+                </div>
+                <div class="label-line">
+                    <span>${client3}</span>
+                    <span>${t.store_nom.substring(0, 10)}</span>
+                </div>
+                <div class="label-line">
+                    <span>${index}/${total}</span>
+                    <span>${l.article_nom}</span>
+                </div>
+            `;
+
+            container.appendChild(label);
+        }
+    });
+}
+
+/* ---------------------------
+   CODE-BARRES : UNIQUEMENT tickets
+---------------------------- */
+function generateBarcodes() {
+    if (!currentTicket) return;
+
+    JsBarcode("#barcode-ticket", String(currentTicket.id), {
+        format: "CODE128",
+        width: 2,
+        height: 60,
+        displayValue: true
+    });
+
+    JsBarcode("#barcode-duplicate", String(currentTicket.id), {
+        format: "CODE128",
+        width: 2,
+        height: 60,
+        displayValue: true
+    });
+}
+</script>
+
+</body>
+</html>

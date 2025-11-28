@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Paiement Ticket Pressing</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        h1, h2, h3 {
+            margin: 0 0 10px;
+        }
+        .card {
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        }
+        label {
+            display: block;
+            margin-top: 8px;
+            font-size: 0.9rem;
+        }
+        input, select {
+            width: 100%;
+            padding: 6px 8px;
+            margin-top: 4px;
+            box-sizing: border-box;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 0.9rem;
+        }
+        button {
+            padding: 8px 12px;
+            margin-top: 10px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        button.primary {
+            background: #2563eb;
+            color: #fff;
+        }
+        button.secondary {
+            background: #e5e7eb;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .row > div {
+            flex: 1 1 180px;
+        }
+        .small {
+            font-size: 0.8rem;
+            color: #6b7280;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 4px 6px;
+        }
+        th {
+            background: #f3f4f6;
+        }
+        tr:nth-child(even) {
+            background: #fafafa;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            color: #fff;
+        }
+        .badge.en_cours { background: #f97316; }
+        .badge.pret { background: #22c55e; }
+        .badge.restitue { background: #0ea5e9; }
+        .badge.annule { background: #6b7280; }
+        .error {
+            color: #b91c1c;
+            font-size: 0.85rem;
+        }
+        .success {
+            color: #15803d;
+            font-size: 0.85rem;
+        }
+        code {
+            background: #e5e7eb;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Paiement d'un ticket</h1>
+<p class="small">
+    Backend : <code>http://localhost:3000/api</code> –  
+    Scanne ou saisis un numéro de ticket pour encaisser le client.
+</p>
+
+<div class="card">
+    <h2>1. Recherche du ticket</h2>
+    <div class="row">
+        <div>
+            <label>N° de ticket (scanner ou saisir)</label>
+            <input type="number" id="ticket-id-input" placeholder="ex : 123" min="1">
+        </div>
+        <div style="align-self: flex-end;">
+            <button class="primary" id="btn-load-ticket">Charger le ticket</button>
+            <button class="secondary" id="btn-clear">Effacer</button>
+        </div>
+    </div>
+    <p id="search-message" class="small"></p>
+</div>
+
+<div id="ticket-section" style="display:none;">
+
+    <div class="card">
+        <h2>2. Infos ticket</h2>
+        <div class="row">
+            <div>
+                <label>Ticket</label>
+                <div id="ticket-basic" class="small"></div>
+            </div>
+            <div>
+                <label>Client</label>
+                <div id="ticket-client" class="small"></div>
+            </div>
+            <div>
+                <label>Magasin</label>
+                <div id="ticket-store" class="small"></div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-top: 10px;">
+            <div>
+                <label>Statut</label>
+                <div id="ticket-status" class="small"></div>
+            </div>
+            <div>
+                <label>Date de restitution prévue</label>
+                <div id="ticket-restitution" class="small"></div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-top: 10px;">
+            <div>
+                <label>Total TTC</label>
+                <div id="ticket-total-ttc" class="small"></div>
+            </div>
+            <div>
+                <label>Total payé</label>
+                <div id="ticket-total-paye" class="small"></div>
+            </div>
+            <div>
+                <label>Reste à payer</label>
+                <div id="ticket-reste" class="small"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>3. Lignes du ticket</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Article</th>
+                <th>Prestation</th>
+                <th>Qté</th>
+                <th>Prix TTC</th>
+                <th>Total ligne</th>
+            </tr>
+            </thead>
+            <tbody id="lines-body">
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>4. Paiement</h2>
+
+        <div class="row">
+            <div>
+                <label>Type de paiement</label>
+                <select id="payment-type">
+                    <option value="espece">Espèces</option>
+                    <option value="cb">Carte bancaire</option>
+                    <option value="cheque">Chèque</option>
+                    <option value="cleanway">CleanWay</option>
+                </select>
+            </div>
+            <div>
+                <label>Montant à encaisser (€)</label>
+                <input type="number" id="payment-amount" step="0.01" min="0">
+            </div>
+            <div style="align-self: flex-end;">
+                <button class="secondary" id="btn-pay-rest">Tout régler</button>
+                <button class="primary" id="btn-pay">Encaisser</button>
+            </div>
+        </div>
+
+        <p id="payment-message" class="small"></p>
+    </div>
+
+    <div class="card">
+        <h2>5. Historique des paiements</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Montant</th>
+            </tr>
+            </thead>
+            <tbody id="payments-body">
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+const API_BASE = "http://localhost:3000/api";
+
+let currentTicket = null;
+
+// Format helpers
+function formatMoney(v) {
+    if (v === null || v === undefined || isNaN(v)) return "-";
+    return Number(v).toFixed(2) + " €";
+}
+
+function formatDateTime(v) {
+    if (!v) return "-";
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return v;
+    return d.toLocaleString();
+}
+
+function formatStatutBadge(statut) {
+    const mapLabel = {
+        en_cours: "Au nettoyage",
+        pret: "Prêt à être rendu",
+        restitue: "Remis au client",
+        annule: "Annulé"
+    };
+    const label = mapLabel[statut] || statut || "-";
+    const cls = "badge " + (statut || "");
+    return `<span class="${cls}">${label}</span>`;
+}
+
+// Init
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-load-ticket").addEventListener("click", loadTicketFromInput);
+    document.getElementById("btn-clear").addEventListener("click", clearScreen);
+    document.getElementById("btn-pay-rest").addEventListener("click", fillResteToPay);
+    document.getElementById("btn-pay").addEventListener("click", doPayment);
+
+    const ticketInput = document.getElementById("ticket-id-input");
+    ticketInput.addEventListener("keyup", (e) => {
+        if (e.key === "Enter") {
+            loadTicketFromInput();
+        }
+    });
+});
+
+function setSearchMessage(msg, isError=false) {
+    const el = document.getElementById("search-message");
+    el.textContent = msg || "";
+    el.className = "small" + (isError ? " error" : "");
+}
+
+function setPaymentMessage(msg, type="") {
+    const el = document.getElementById("payment-message");
+    el.textContent = msg || "";
+    if (!msg) {
+        el.className = "small";
+    } else if (type === "error") {
+        el.className = "small error";
+    } else {
+        el.className = "small success";
+    }
+}
+
+function clearScreen() {
+    currentTicket = null;
+    document.getElementById("ticket-id-input").value = "";
+    document.getElementById("ticket-section").style.display = "none";
+    setSearchMessage("");
+    setPaymentMessage("");
+}
+
+// 1. Charger ticket via /api/tickets
+async function loadTicketFromInput() {
+    const id = document.getElementById("ticket-id-input").value.trim();
+    if (!id) {
+        setSearchMessage("Saisir un n° de ticket.", true);
+        return;
+    }
+
+    try {
+        setSearchMessage("Chargement du ticket...");
+        setPaymentMessage("");
+
+        const res = await fetch(API_BASE + "/tickets");
+        const list = await res.json();
+
+        const ticket = list.find(t => String(t.id) === String(id));
+        if (!ticket) {
+            setSearchMessage("Ticket introuvable.", true);
+            document.getElementById("ticket-section").style.display = "none";
+            return;
+        }
+
+        currentTicket = ticket;
+        setSearchMessage("Ticket trouvé.");
+        renderTicketInfo();
+        await Promise.all([loadLines(), loadPayments()]);
+
+        document.getElementById("ticket-section").style.display = "block";
+
+    } catch (err) {
+        console.error("Erreur loadTicketFromInput :", err);
+        setSearchMessage("Erreur de chargement (voir console).", true);
+    }
+}
+
+function renderTicketInfo() {
+    if (!currentTicket) return;
+
+    const t = currentTicket;
+
+    document.getElementById("ticket-basic").innerHTML = `
+        <strong>#${t.id}</strong><br>
+        Créé le : ${formatDateTime(t.created_at)}
+    `;
+
+    document.getElementById("ticket-client").innerHTML = `
+        ${t.client_prenom || ""} ${t.client_nom || ""} 
+        ${t.client_id ? "(id " + t.client_id + ")" : ""}
+    `;
+
+    document.getElementById("ticket-store").innerHTML = `
+        ${t.store_nom || ""} 
+        ${t.store_id ? "(id " + t.store_id + ")" : ""}
+    `;
+
+    document.getElementById("ticket-status").innerHTML = formatStatutBadge(t.statut);
+    document.getElementById("ticket-restitution").innerHTML = formatDateTime(t.restitution_at);
+
+    document.getElementById("ticket-total-ttc").textContent = formatMoney(t.total_ttc);
+    document.getElementById("ticket-total-paye").textContent = formatMoney(t.total_paye);
+    document.getElementById("ticket-reste").textContent = formatMoney(t.reste_a_payer);
+}
+
+async function loadLines() {
+    if (!currentTicket) return;
+    const ticketId = currentTicket.id;
+
+    const res = await fetch(`${API_BASE}/tickets/${ticketId}/lines`);
+    const lines = await res.json();
+
+    const tbody = document.getElementById("lines-body");
+    tbody.innerHTML = "";
+
+    lines.forEach(l => {
+        const tr = document.createElement("tr");
+        const totalLine = Number(l.prix_ttc) * Number(l.quantite || 1);
+
+        tr.innerHTML = `
+            <td>${l.article_nom || ""}</td>
+            <td>${l.prestation_nom || ""}</td>
+            <td style="text-align:right;">${l.quantite || 1}</td>
+            <td style="text-align:right;">${formatMoney(l.prix_ttc)}</td>
+            <td style="text-align:right;">${formatMoney(totalLine)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function loadPayments() {
+    if (!currentTicket) return;
+    const ticketId = currentTicket.id;
+
+    const res = await fetch(`${API_BASE}/tickets/${ticketId}/payments`);
+    const payments = await res.json();
+
+    const tbody = document.getElementById("payments-body");
+    tbody.innerHTML = "";
+
+    payments.forEach(p => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${p.id}</td>
+            <td>${formatDateTime(p.created_at)}</td>
+            <td>${p.type_paiement || ""}</td>
+            <td style="text-align:right;">${formatMoney(p.montant)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function fillResteToPay() {
+    if (!currentTicket) return;
+    const reste = Number(currentTicket.reste_a_payer || 0);
+    if (reste <= 0) {
+        setPaymentMessage("Aucun reste à payer.", "error");
+        return;
+    }
+    document.getElementById("payment-amount").value = reste.toFixed(2);
+}
+
+// 4. Effectuer un paiement
+async function doPayment() {
+    setPaymentMessage("");
+
+    if (!currentTicket) {
+        setPaymentMessage("Aucun ticket chargé.", "error");
+        return;
+    }
+
+    const type = document.getElementById("payment-type").value;
+    const amountStr = document.getElementById("payment-amount").value;
+    const montant = Number(amountStr);
+
+    if (!montant || montant <= 0) {
+        setPaymentMessage("Montant invalide.", "error");
+        return;
+    }
+
+    try {
+        const ticketId = currentTicket.id;
+
+        const res = await fetch(`${API_BASE}/tickets/${ticketId}/payments`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                montant,
+                type_paiement: type
+            })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            console.error("Erreur paiement :", data);
+            setPaymentMessage("Erreur paiement : " + (data.error || res.status), "error");
+            return;
+        }
+
+        setPaymentMessage("Paiement enregistré.", "success");
+
+        // Mettre à jour l'objet ticket actuel
+        currentTicket.total_paye = data.total_paye;
+        currentTicket.reste_a_payer = data.reste_a_payer;
+        if (data.statut_ticket) {
+            currentTicket.statut = data.statut_ticket;
+        }
+
+        renderTicketInfo();
+        await loadPayments();
+
+        document.getElementById("payment-amount").value = "";
+
+    } catch (err) {
+        console.error("Erreur doPayment :", err);
+        setPaymentMessage("Erreur interne (voir console).", "error");
+    }
+}
+</script>
+
+</body>
+</html>

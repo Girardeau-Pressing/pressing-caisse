@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestion Clients – Pressing</title>
+    <style>
+        body { font-family: Arial; background:#f5f5f5; margin:20px; }
+        h1, h2 { margin-bottom:8px; }
+        .card {
+            background:#fff; padding:16px; border-radius:8px;
+            margin-bottom:20px; box-shadow:0 2px 4px rgba(0,0,0,0.1);
+        }
+        label { display:block; margin-top:8px; }
+        input, select, textarea {
+            width:100%; padding:6px; margin-top:3px;
+            border:1px solid #ccc; border-radius:4px;
+        }
+        button { padding:8px 14px; border:none; border-radius:4px;
+            cursor:pointer; font-size:14px; }
+        button.primary { background:#1d4ed8; color:#fff; }
+        button.secondary { background:#e5e7eb; }
+        button.danger { background:#dc2626; color:#fff; }
+        table { width:100%; border-collapse:collapse; margin-top:12px; }
+        th, td { border:1px solid #ddd; padding:8px; font-size:14px; }
+        th { background:#f3f4f6; }
+        .actions button { margin-right:4px; }
+        .modal-backdrop {
+            position:fixed; inset:0; background:rgba(0,0,0,0.4);
+            display:none; justify-content:center; align-items:center; z-index:10;
+        }
+        .modal {
+            background:#fff; padding:16px; border-radius:8px;
+            width:450px; max-width:90%; max-height:90vh; overflow-y:auto;
+        }
+        .modal-header {
+            display:flex; justify-content:space-between; align-items:center;
+            border-bottom:1px solid #ddd; padding-bottom:6px; margin-bottom:10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Gestion des Clients</h1>
+<p style="font-size:13px;">API : http://localhost:3000/api</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<!-- 1) FORMULAIRE CREATION CLIENT -->
+<!-- ───────────────────────────────────────────────────────────── -->
+
+<div class="card">
+    <h2>Créer un Client</h2>
+
+    <form id="create-form">
+        <label>Prénom *</label>
+        <input id="c-prenom">
+
+        <label>Nom *</label>
+        <input id="c-nom">
+
+        <label>Téléphone</label>
+        <input id="c-tel">
+
+        <label>Email</label>
+        <input id="c-email">
+
+        <label>Adresse</label>
+        <textarea id="c-addr" rows="2"></textarea>
+
+        <label>Magasin *</label>
+        <select id="c-store">
+            <option value="">-- Choisir --</option>
+        </select>
+
+        <label>Catégorie client</label>
+        <select id="c-cat">
+            <option value="">(Défaut : Particulier)</option>
+        </select>
+
+        <label>Groupe tarifaire (manuel)</label>
+        <select id="c-pg">
+            <option value="">-- Choisir --</option>
+        </select>
+
+        <p style="font-size:12px; color:#555;">
+            Si vide → groupe auto selon magasin ou CleanWay.
+        </p>
+
+        <button type="submit" class="primary">Créer</button>
+    </form>
+
+    <p id="msg-create"></p>
+</div>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<!-- 2) LISTE CLIENTS -->
+<!-- ───────────────────────────────────────────────────────────── -->
+
+<div class="card">
+    <h2>Liste des Clients</h2>
+
+    <button id="refresh" class="secondary">Rafraîchir</button>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nom complet</th>
+                <th>Magasin</th>
+                <th>Catégorie</th>
+                <th>Groupe tarifaire</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="tbl"></tbody>
+    </table>
+</div>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<!-- 3) MODAL EDITION -->
+<!-- ───────────────────────────────────────────────────────────── -->
+
+<div id="modal-bg" class="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Modifier Client</h3>
+            <button id="m-close" class="secondary">X</button>
+        </div>
+
+        <form id="edit-form">
+            <input type="hidden" id="m-id">
+
+            <label>Prénom *</label>
+            <input id="m-prenom">
+
+            <label>Nom *</label>
+            <input id="m-nom">
+
+            <label>Téléphone</label>
+            <input id="m-tel">
+
+            <label>Email</label>
+            <input id="m-email">
+
+            <label>Adresse</label>
+            <textarea id="m-addr" rows="2"></textarea>
+
+            <label>Magasin *</label>
+            <select id="m-store"></select>
+
+            <label>Catégorie client</label>
+            <select id="m-cat"></select>
+
+            <label>Groupe tarifaire (manuel)</label>
+            <select id="m-pg"></select>
+
+            <button type="submit" class="primary">Enregistrer</button>
+        </form>
+
+        <p id="msg-edit"></p>
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+let STORES = [];
+let CATS = [];
+let GROUPS = [];
+
+// ─────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadBaseData();
+    loadClients();
+
+    document.getElementById("refresh").onclick = loadClients;
+    document.getElementById("m-close").onclick = () => {
+        document.getElementById("modal-bg").style.display = "none";
+    };
+
+    document.getElementById("create-form").onsubmit = createClient;
+    document.getElementById("edit-form").onsubmit = saveClient;
+});
+
+// ─────────────────────────────────────────────────────────────
+// Charger magasins, catégories, groupes
+// ─────────────────────────────────────────────────────────────
+
+async function loadBaseData() {
+    STORES = await (await fetch(API + "/stores")).json();
+    CATS   = await (await fetch(API + "/client-categories")).json();
+    GROUPS = await (await fetch(API + "/pricing-groups")).json();
+
+    fillSelect("c-store", STORES, "id", s => `${s.code} – ${s.nom}`);
+    fillSelect("m-store", STORES, "id", s => `${s.code} – ${s.nom}`);
+
+    fillSelect("c-cat", CATS, "id", c => c.nom);
+    fillSelect("m-cat", CATS, "id", c => c.nom);
+
+    fillSelect("c-pg", GROUPS, "id", g => g.nom);
+    fillSelect("m-pg", GROUPS, "id", g => g.nom);
+}
+
+function fillSelect(id, arr, key, textFn) {
+    const sel = document.getElementById(id);
+
+    while (sel.options.length > 1) sel.remove(1);
+
+    arr.forEach(o => {
+        const opt = document.createElement("option");
+        opt.value = o[key];
+        opt.textContent = textFn(o);
+        sel.appendChild(opt);
+    });
+}
+
+// ─────────────────────────────────────────────────────────────
+// LISTE CLIENTS
+// ─────────────────────────────────────────────────────────────
+
+async function loadClients() {
+    const tbl = document.getElementById("tbl");
+    tbl.innerHTML = "<tr><td colspan=6>Chargement...</td></tr>";
+
+    let data = await (await fetch(API + "/clients")).json();
+
+    tbl.innerHTML = "";
+    data.forEach(c => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${c.id}</td>
+            <td>${c.prenom} ${c.nom}</td>
+            <td>${c.store_code || ""} – ${c.store_nom || ""}</td>
+            <td>${c.category_nom || ""}</td>
+            <td>${c.pricing_group_nom || ""}</td>
+            <td class="actions">
+                <button class="secondary" onclick="openEdit(${c.id})">Modifier</button>
+                <button class="danger" onclick="delClient(${c.id})">Supprimer</button>
+            </td>
+        `;
+        tbl.appendChild(tr);
+    });
+}
+
+// ─────────────────────────────────────────────────────────────
+// CREATION CLIENT
+// ─────────────────────────────────────────────────────────────
+
+async function createClient(e) {
+    e.preventDefault();
+
+    const payload = {
+        prenom:  get("c-prenom"),
+        nom:     get("c-nom"),
+        telephone: get("c-tel") || null,
+        email:     get("c-email") || null,
+        adresse:   get("c-addr") || null,
+        store_id:  num("c-store"),
+        category_id: num("c-cat") || null,
+        pricing_group_id: num("c-pg") || null
+    };
+
+    const res = await fetch(API + "/clients", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    document.getElementById("msg-create").textContent = JSON.stringify(data);
+    loadClients();
+    document.getElementById("create-form").reset();
+}
+
+// ─────────────────────────────────────────────────────────────
+// SUPPRESSION CLIENT
+// ─────────────────────────────────────────────────────────────
+
+async function delClient(id) {
+    if (!confirm("Supprimer client #" + id + " ?")) return;
+
+    await fetch(API + "/clients/" + id, { method:"DELETE" });
+    loadClients();
+}
+
+// ─────────────────────────────────────────────────────────────
+// EDITION CLIENT
+// ─────────────────────────────────────────────────────────────
+
+async function openEdit(id) {
+    const clients = await (await fetch(API + "/clients")).json();
+    const c = clients.find(x => x.id == id);
+
+    if (!c) return;
+
+    set("m-id", c.id);
+    set("m-prenom", c.prenom);
+    set("m-nom", c.nom);
+    set("m-tel", c.telephone);
+    set("m-email", c.email);
+    set("m-addr", c.adresse);
+
+    set("m-store", c.store_id);
+    set("m-cat", c.category_id);
+    set("m-pg", c.pricing_group_id);
+
+    document.getElementById("modal-bg").style.display = "flex";
+}
+
+async function saveClient(e) {
+    e.preventDefault();
+
+    const id = get("m-id");
+
+    const payload = {
+        prenom:  get("m-prenom"),
+        nom:     get("m-nom"),
+        telephone: get("m-tel") || null,
+        email:     get("m-email") || null,
+        adresse:   get("m-addr") || null,
+        store_id:  num("m-store"),
+        category_id: num("m-cat") || null,
+        pricing_group_id: num("m-pg") || null
+    };
+
+    const res = await fetch(API + "/clients/" + id, {
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+    });
+
+    document.getElementById("msg-edit").textContent =
+        JSON.stringify(await res.json());
+
+    loadClients();
+    document.getElementById("modal-bg").style.display = "none";
+}
+
+// ─────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────
+
+function get(id) { return document.getElementById(id).value.trim(); }
+function set(id,v){ document.getElementById(id).value = (v ?? ""); }
+function num(id){ const v=get(id); return v?Number(v):null; }
+
+</script>
+</body>
+</html>
+
+

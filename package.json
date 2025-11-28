@@ -1,0 +1,48 @@
+{
+  "name": "pressing-caisse",
+  "version": "1.0.1",
+  "description": "Logiciel de Caisse Pressing",
+  "main": "electron-main.js",
+  "author": "Niagara Pressing",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "build": {
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Girardeau-Pressing",
+        "repo": "pressing-caisse"
+      }
+    ],
+    "appId": "com.niagara.pressing",
+    "productName": "Caisse Pressing",
+    "asar": false,
+    "compression": "maximum",
+    "files": [
+      "**/*",
+      "!node_modules/.cache/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "frontend/assets/icon.ico",
+      "signAndEditExecutable": false,
+      "forceCodeSigning": false
+    }
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "fs-extra": "^11.3.2",
+    "multer": "^2.0.2",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "electron": "^39.2.4",
+    "electron-builder": "^26.0.12"
+  }
+}
+
+

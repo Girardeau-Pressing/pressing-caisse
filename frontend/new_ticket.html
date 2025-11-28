@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Nouveau Ticket – Pressing</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background:#f5f5f5; margin:0; padding:20px; }
+        h1 { margin-top:0; }
+        .card {
+            background:white; padding:15px; margin-bottom:20px;
+            border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,0.1);
+        }
+        input, select {
+            width:100%; padding:8px; margin-top:5px; margin-bottom:10px;
+            border:1px solid #ccc; border-radius:5px;
+        }
+        button {
+            padding:8px 12px; border:none; border-radius:5px; cursor:pointer;
+        }
+        .primary { background:#2563eb; color:white; }
+        .secondary { background:#e5e7eb; }
+        table { width:100%; border-collapse:collapse; margin-top:10px; }
+        th, td { padding:6px; border:1px solid #ddd; }
+        th { background:#f3f4f6; }
+        tr:hover { background:#eef2ff; cursor:pointer; }
+        .small { font-size:0.85rem; color:#555; }
+        .error { color:#b91c1c; }
+        .success { color:#15803d; }
+    </style>
+</head>
+<body>
+
+<button onclick="location.href='index.html'" class="secondary">⬅ Retour</button>
+
+<h1>Nouveau Ticket</h1>
+
+<div class="card">
+    <h2>1. Rechercher un client</h2>
+
+    <input type="text" id="search" placeholder="Nom, prénom ou téléphone…">
+
+    <button class="primary" onclick="searchClient()">Rechercher</button>
+    <p id="search-message" class="small"></p>
+
+    <table id="clients-table" style="display:none;">
+        <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Prénom</th>
+            <th>Téléphone</th>
+            <th>Magasin</th>
+        </tr>
+        </thead>
+        <tbody id="clients-body"></tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>2. Ou créer un nouveau client</h2>
+
+    <div class="row">
+        <label>Prénom</label>
+        <input id="new-prenom">
+
+        <label>Nom</label>
+        <input id="new-nom">
+
+        <label>Téléphone</label>
+        <input id="new-tel">
+
+        <label>Email</label>
+        <input id="new-email">
+
+        <label>Adresse</label>
+        <input id="new-adresse">
+
+        <label>Magasin (store)</label>
+        <select id="new-store"></select>
+
+        <button class="primary" onclick="createClient()">Créer le client</button>
+        <p id="new-client-message" class="small"></p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>3. Créer le ticket</h2>
+
+    <label>Client sélectionné</label>
+    <div id="selected-client" class="small">Aucun</div>
+
+    <label>Magasin</label>
+    <select id="ticket-store"></select>
+
+    <button class="primary" onclick="createTicket()">Créer ticket</button>
+    <p id="ticket-message" class="small"></p>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+let selectedClient = null;
+
+// LOAD STORES
+async function loadStores() {
+    const res = await fetch(API + "/stores");
+    const stores = await res.json();
+
+    const selectNew = document.getElementById("new-store");
+    const selectTicket = document.getElementById("ticket-store");
+
+    stores.forEach(s => {
+        const opt1 = document.createElement("option");
+        opt1.value = s.id;
+        opt1.textContent = s.nom;
+        selectNew.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = s.id;
+        opt2.textContent = s.nom;
+        selectTicket.appendChild(opt2);
+    });
+}
+
+// SEARCH CLIENT
+async function searchClient() {
+    const q = document.getElementById("search").value.trim();
+    if (q.length < 2) {
+        document.getElementById("search-message").textContent = "Veuillez saisir au moins 2 caractères.";
+        return;
+    }
+
+    const res = await fetch(API + "/clients");
+    const all = await res.json();
+
+    const results = all.filter(c =>
+        c.nom.toLowerCase().includes(q.toLowerCase()) ||
+        c.prenom.toLowerCase().includes(q.toLowerCase()) ||
+        (c.telephone || "").includes(q)
+    );
+
+    const tbody = document.getElementById("clients-body");
+    tbody.innerHTML = "";
+
+    if (results.length === 0) {
+        document.getElementById("clients-table").style.display = "none";
+        document.getElementById("search-message").textContent = "Aucun client trouvé.";
+        return;
+    }
+
+    document.getElementById("clients-table").style.display = "table";
+
+    results.forEach(c => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${c.nom}</td>
+            <td>${c.prenom}</td>
+            <td>${c.telephone || ""}</td>
+            <td>${c.store_nom || ""}</td>
+        `;
+        tr.onclick = () => selectClient(c);
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById("search-message").textContent = results.length + " client(s) trouvé(s).";
+}
+
+function selectClient(c) {
+    selectedClient = c;
+    document.getElementById("selected-client").innerHTML = 
+        `<strong>${c.prenom} ${c.nom}</strong> (ID ${c.id})<br>Tel : ${c.telephone || "-"} `;
+    document.getElementById("ticket-store").value = c.store_id;
+}
+
+// CREATE CLIENT
+async function createClient() {
+    const data = {
+        prenom: document.getElementById("new-prenom").value,
+        nom: document.getElementById("new-nom").value,
+        telephone: document.getElementById("new-tel").value,
+        email: document.getElementById("new-email").value,
+        adresse: document.getElementById("new-adresse").value,
+        store_id: document.getElementById("new-store").value
+    };
+
+    const res = await fetch(API + "/clients", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(data)
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+        document.getElementById("new-client-message").textContent = "Erreur : " + json.error;
+        document.getElementById("new-client-message").className = "small error";
+        return;
+    }
+
+    selectedClient = json;
+
+    document.getElementById("selected-client").innerHTML = 
+        `<strong>${json.prenom} ${json.nom}</strong> (ID ${json.id})`;
+
+    document.getElementById("ticket-store").value = json.store_id;
+
+    document.getElementById("new-client-message").textContent = "Client créé avec succès !";
+    document.getElementById("new-client-message").className = "small success";
+}
+
+// CREATE TICKET
+async function createTicket() {
+    if (!selectedClient) {
+        document.getElementById("ticket-message").textContent = "Sélectionner ou créer un client.";
+        document.getElementById("ticket-message").className = "small error";
+        return;
+    }
+
+    const store = document.getElementById("ticket-store").value;
+
+    const res = await fetch(API + "/tickets", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+            client_id: selectedClient.id,
+            store_id: store
+        })
+    });
+
+   const json = await res.json();
+
+if (!res.ok) {
+    document.getElementById("ticket-message").textContent = "Erreur : " + json.error;
+    document.getElementById("ticket-message").className = "small error";
+    return;
+}
+
+document.getElementById("ticket-message").textContent = "Ticket créé (#" + json.id + ")";
+document.getElementById("ticket-message").className = "small success";
+
+location.href = "add_lines.html?ticket_id=" + json.id;
+
+}  
+
+loadStores();
+</script>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Test Création Client</title>
+<style>
+body { font-family: Arial; background:#f4f4f4; padding:20px; }
+.container { background:white; padding:20px; border-radius:8px; max-width:600px; margin:0 auto; box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+label { display:block; margin-top:10px; }
+input, select, textarea { width:100%; padding:8px; margin-top:5px; border:1px solid #ccc; border-radius:4px; }
+button { margin-top:20px; padding:10px 15px; background:#0078FF; color:white; border:none; border-radius:5px; cursor:pointer; }
+#result,#error { margin-top:15px; padding:10px; border-radius:5px; font-size:12px; white-space:pre-wrap; display:none; }
+#result { background:#e9ffe9; border:1px solid #55cc55; }
+#error { background:#ffe9e9; border:1px solid #cc5555; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Créer un Client</h2>
+
+    <label>Prénom :</label>
+    <input type="text" id="prenom">
+
+    <label>Nom :</label>
+    <input type="text" id="nom">
+
+    <label>Téléphone :</label>
+    <input type="text" id="telephone">
+
+    <label>Email :</label>
+    <input type="email" id="email">
+
+    <label>Adresse :</label>
+    <textarea id="adresse"></textarea>
+
+    <label>Magasin :</label>
+    <select id="store_id"></select>
+
+    <label>Catégorie Client :</label>
+    <select id="category_id"></select>
+    <div style="font-size:11px;color:#555">Si tu choisis CleanWay, le tarif CleanWay sera automatiquement appliqué.</div>
+
+    <button onclick="createClient()">Créer le client</button>
+
+    <div id="result"></div>
+    <div id="error"></div>
+</div>
+
+<script>
+const API_BASE = "http://localhost:3000/api";
+
+// Charger magasins
+async function loadStores(){
+    const res = await fetch(API_BASE + "/stores");
+    const data = await res.json();
+
+    const sel = document.getElementById("store_id");
+    sel.innerHTML = "";
+
+    data.forEach(store => {
+        const opt = document.createElement("option");
+        opt.value = store.id;
+        opt.textContent = store.code + " - " + store.nom;
+        sel.appendChild(opt);
+    });
+}
+
+// Charger catégories client
+async function loadCategories(){
+    const res = await fetch(API_BASE + "/client-categories");
+    const data = await res.json();
+
+    const sel = document.getElementById("category_id");
+    sel.innerHTML = "";
+
+    data.forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat.id;
+        opt.textContent = cat.nom;
+        sel.appendChild(opt);
+    });
+}
+
+async function createClient(){
+    const resultBox = document.getElementById("result");
+    const errorBox = document.getElementById("error");
+
+    const payload = {
+        prenom: document.getElementById("prenom").value,
+        nom: document.getElementById("nom").value,
+        telephone: document.getElementById("telephone").value,
+        email: document.getElementById("email").value,
+        adresse: document.getElementById("adresse").value,
+        store_id: Number(document.getElementById("store_id").value),
+        category_id: Number(document.getElementById("category_id").value)
+    };
+
+    try {
+        const res = await fetch(API_BASE + "/clients", {
+            method: "POST",
+            headers: { "Content-Type":"application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        if (!res.ok){
+            errorBox.style.display = "block";
+            errorBox.textContent = JSON.stringify(data, null, 2);
+            resultBox.style.display = "none";
+            return;
+        }
+
+        resultBox.style.display = "block";
+        resultBox.textContent = JSON.stringify(data, null, 2);
+        errorBox.style.display = "none";
+
+    } catch(err){
+        errorBox.style.display = "block";
+        errorBox.textContent = "Erreur réseau : " + err;
+        resultBox.style.display = "none";
+    }
+}
+
+loadStores();
+loadCategories();
+</script>
+
+</body>
+</html>

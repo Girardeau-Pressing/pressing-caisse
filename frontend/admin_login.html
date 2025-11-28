@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin – NIAGARA PRESSING</title>
+    <style>
+        body {
+            margin:0;
+            font-family: system-ui, sans-serif;
+            background:#A6E6FF; /* même fond bleu ciel que la recherche client */
+            color:#0b1120;
+            overflow:hidden;
+        }
+        .app {
+            display:flex;
+            flex-direction:column;
+            height:100vh;
+        }
+        .topbar {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:10px 20px;
+            background:#00A6A6; /* barre Niagara */
+            color:white;
+        }
+        .title {
+            font-size:1.4rem;
+            font-weight:bold;
+        }
+        .btn {
+            border:none;
+            border-radius:999px;
+            padding:8px 16px;
+            font-size:0.95rem;
+            cursor:pointer;
+        }
+        .btn-secondary { background:#e5e7eb;color:#0b1120; }
+        .btn-ghost { background:transparent;color:white;border:1px solid rgba(255,255,255,0.5); }
+
+        .content {
+            flex:1;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:10px;
+            box-sizing:border-box;
+        }
+        .card {
+            background:#f9fafb;
+            border-radius:16px;
+            padding:20px;
+            width:380px;
+            box-shadow:0 10px 30px rgba(15,23,42,0.25);
+            display:flex;
+            flex-direction:column;
+            gap:14px;
+        }
+        .card-title {
+            font-size:1.2rem;
+            font-weight:bold;
+            margin-bottom:4px;
+        }
+        .small { font-size:0.8rem;color:#6b7280; }
+
+        .pin-display {
+            width:100%;
+            padding:12px;
+            border-radius:12px;
+            border:3px solid #d1d5db;
+            font-size:1.6rem;
+            text-align:center;
+            letter-spacing:0.4em;
+            box-sizing:border-box;
+            background:white;
+        }
+        .pin-display.error {
+            border-color:#ef4444;
+            background:#fee2e2;
+        }
+
+        .keypad {
+            display:grid;
+            grid-template-columns:repeat(3,1fr);
+            gap:8px;
+            margin-top:8px;
+        }
+        .keypad button {
+            padding:16px 8px;
+            font-size:1.3rem;
+            border-radius:14px;
+            border:none;
+            background:#e5e7eb;
+            cursor:pointer;
+        }
+        .keypad button:active {
+            transform:scale(0.97);
+            background:#00A6A6;
+            color:white;
+        }
+        .keypad button.action {
+            font-size:0.95rem;
+            font-weight:600;
+        }
+        .keypad button.validate {
+            background:#22c55e;
+            color:white;
+        }
+        .keypad button.cancel {
+            background:#f97316;
+            color:white;
+        }
+        .footer {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-top:6px;
+        }
+        .error-text {
+            color:#b91c1c;
+            font-size:0.8rem;
+            min-height:1.2em;
+        }
+        .info-text {
+            font-size:0.75rem;
+            color:#6b7280;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <div class="title">NIAGARA PRESSING – Administration</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-ghost" onclick="retourAccueil()">⬅ Accueil caisse</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <div>
+                <div class="card-title">Code administrateur</div>
+                <div class="small">Saisir le code à 6 chiffres pour accéder aux réglages (par défaut : 000000).</div>
+            </div>
+
+            <input id="pin-display" class="pin-display" type="password" maxlength="6" value="" disabled>
+
+            <div class="keypad">
+                <button onclick="pressKey('1')">1</button>
+                <button onclick="pressKey('2')">2</button>
+                <button onclick="pressKey('3')">3</button>
+                <button onclick="pressKey('4')">4</button>
+                <button onclick="pressKey('5')">5</button>
+                <button onclick="pressKey('6')">6</button>
+                <button onclick="pressKey('7')">7</button>
+                <button onclick="pressKey('8')">8</button>
+                <button onclick="pressKey('9')">9</button>
+                <button class="action" onclick="pressKey('C')">Effacer</button>
+                <button onclick="pressKey('0')">0</button>
+                <button class="action" onclick="pressKey('B')">←</button>
+            </div>
+
+            <div class="keypad" style="grid-template-columns:repeat(2,1fr);">
+                <button class="action cancel" onclick="annulerAdmin()">Annuler</button>
+                <button class="action validate" onclick="validerPin()">Valider</button>
+            </div>
+
+            <div class="footer">
+                <div id="error-text" class="error-text"></div>
+                <div class="info-text" id="info-text">3 tentatives restantes</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const CORRECT_PIN = "000000"; // par défaut, pourra venir du backend plus tard
+let currentPin = "";
+let essaisRestants = 3;
+let bloqueJusqua = null; // timestamp de déblocage
+
+function retourAccueil() {
+    window.location.href = "index.html"; // à adapter selon ta page d'accueil
+}
+
+function annulerAdmin() {
+    currentPin = "";
+    updatePinDisplay();
+    document.getElementById("error-text").textContent = "";
+}
+
+function pressKey(key) {
+    const now = Date.now();
+    if (bloqueJusqua && now < bloqueJusqua) {
+        const restant = Math.ceil((bloqueJusqua - now) / 1000);
+        document.getElementById("error-text").textContent = "Accès bloqué, réessayer dans " + restant + "s";
+        return;
+    }
+
+    if (key === 'C') {
+        currentPin = "";
+    } else if (key === 'B') {
+        currentPin = currentPin.slice(0, -1);
+    } else {
+        if (currentPin.length < 6) {
+            currentPin += key;
+        }
+    }
+    updatePinDisplay();
+}
+
+function updatePinDisplay() {
+    const pinInput = document.getElementById("pin-display");
+    pinInput.value = currentPin;
+}
+
+function validerPin() {
+    const now = Date.now();
+    if (bloqueJusqua && now < bloqueJusqua) {
+        const restant = Math.ceil((bloqueJusqua - now) / 1000);
+        document.getElementById("error-text").textContent = "Accès bloqué, réessayer dans " + restant + "s";
+        return;
+    }
+
+    const pinInput = document.getElementById("pin-display");
+    const errorEl = document.getElementById("error-text");
+    const infoEl = document.getElementById("info-text");
+
+    if (currentPin.length !== 6) {
+        errorEl.textContent = "Code incomplet (6 chiffres).";
+        pinInput.classList.add("error");
+        setTimeout(() => pinInput.classList.remove("error"), 400);
+        return;
+    }
+
+    if (currentPin === CORRECT_PIN) {
+        errorEl.textContent = "";
+        infoEl.textContent = "Accès autorisé";
+        // Redirection vers le panneau admin
+        window.location.href = "admin_panel.html"; // à créer ensuite
+        return;
+    }
+
+    essaisRestants--;
+    pinInput.classList.add("error");
+    setTimeout(() => pinInput.classList.remove("error"), 400);
+
+    if (essaisRestants <= 0) {
+        const dureeBlocage = 30000; // 30 secondes
+        bloqueJusqua = Date.now() + dureeBlocage;
+        errorEl.textContent = "Trop d'erreurs. Accès bloqué pendant 30 secondes.";
+        infoEl.textContent = "";
+        essaisRestants = 3; // reset après blocage
+        currentPin = "";
+        updatePinDisplay();
+    } else {
+        errorEl.textContent = "Code incorrect.";
+        infoEl.textContent = essaisRestants + " tentative(s) restante(s)";
+        currentPin = "";
+        updatePinDisplay();
+    }
+}
+</script>
+</body>
+</html>

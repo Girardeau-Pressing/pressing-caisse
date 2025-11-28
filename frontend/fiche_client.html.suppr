@@ -1,0 +1,437 @@
+<!--!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Fiche client – NIAGARA PRESSING</title>
+    <style>
+        body {
+            margin:0;
+            font-family:system-ui,sans-serif;
+            background:#020617;
+            color:#111827;
+            overflow:hidden;
+        }
+        .app {
+            display:flex;
+            flex-direction:column;
+            height:100vh;
+        }
+        .topbar {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:10px 20px;
+            background:#0f172a;
+            color:white;
+        }
+        .title { font-size:1.2rem;font-weight:bold; }
+        .btn {
+            border:none;border-radius:999px;padding:8px 16px;font-size:0.9rem;cursor:pointer;
+        }
+        .btn-primary { background:#2563eb;color:white; }
+        .btn-secondary { background:#e5e7eb;color:#111827; }
+
+        .content {
+            flex:1;
+            padding:10px;
+            background:#020617;
+            display:flex;
+            flex-direction:column;
+            gap:8px;
+        }
+
+        .client-header {
+            background:#f9fafb;
+            border-radius:10px;
+            padding:8px 12px;
+            display:flex;
+            justify-content:space-between;
+            box-shadow:0 1px 3px rgba(15,23,42,0.15);
+        }
+        .client-main {
+            font-size:0.9rem;
+        }
+        .client-name {
+            font-size:1.3rem;
+            font-weight:bold;
+        }
+        .client-meta { font-size:0.85rem;color:#4b5563; }
+        .badge-fidelite {
+            padding:3px 8px;
+            border-radius:999px;
+            background:#f97316;
+            color:white;
+            font-size:0.75rem;
+            display:inline-block;
+            margin-top:4px;
+        }
+
+        .tabs {
+            flex:1;
+            background:#f9fafb;
+            border-radius:10px;
+            display:flex;
+            flex-direction:column;
+            box-shadow:0 1px 3px rgba(15,23,42,0.15);
+        }
+        .tabs-header {
+            display:flex;
+            border-bottom:1px solid #e5e7eb;
+        }
+        .tab-btn {
+            flex:1;
+            text-align:center;
+            padding:8px;
+            cursor:pointer;
+            font-size:0.9rem;
+            border-bottom:2px solid transparent;
+        }
+        .tab-btn.active {
+            border-bottom-color:#2563eb;
+            background:#eff6ff;
+            font-weight:bold;
+        }
+        .tabs-body {
+            flex:1;
+            padding:8px;
+            display:flex;
+            flex-direction:column;
+        }
+        .tickets-list {
+            flex:1;
+            display:grid;
+            grid-template-rows:repeat(6, minmax(0,1fr)); /* max 6 lignes */
+            gap:4px;
+        }
+        .ticket-row {
+            background:white;
+            border-radius:8px;
+            padding:6px 8px;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            font-size:0.85rem;
+            box-shadow:0 1px 2px rgba(15,23,42,0.12);
+        }
+        .ticket-main {
+            display:flex;
+            flex-direction:column;
+        }
+        .ticket-meta { font-size:0.75rem;color:#6b7280; }
+        .ticket-actions { display:flex; gap:4px; }
+        .small { font-size:0.8rem;color:#6b7280; }
+
+        .chip {
+            display:inline-block;
+            padding:2px 6px;
+            border-radius:999px;
+            font-size:0.7rem;
+            color:white;
+        }
+        .chip-en_cours { background:#f59e0b; }
+        .chip-pret { background:#22c55e; }
+        .chip-restitue { background:#3b82f6; }
+        .chip-annule { background:#ef4444; }
+
+        .footer-line {
+            display:flex;
+            justify-content:space-between;
+            margin-top:4px;
+        }
+
+        /* modal détail */
+        .modal-backdrop {
+            position:fixed;
+            inset:0;
+            background:rgba(15,23,42,0.6);
+            display:none;
+            align-items:center;
+            justify-content:center;
+        }
+        .modal {
+            background:white;
+            border-radius:10px;
+            padding:10px;
+            width:420px;
+            max-height:80vh;
+            display:flex;
+            flex-direction:column;
+        }
+        .modal-header {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:6px;
+        }
+        .modal-body {
+            flex:1;
+            overflow:auto;
+            font-size:0.85rem;
+        }
+        .close-btn {
+            border:none;background:none;font-size:1.2rem;cursor:pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <div class="topbar">
+        <div class="title">Fiche client</div>
+        <div>
+            <button class="btn btn-secondary" onclick="window.location.href='accueil_caisse.html'">⬅ Accueil</button>
+        </div>
+    </div>
+
+    <div class="content">
+
+        <!-- FICHE CLIENT -->
+        <div class="client-header">
+            <div class="client-main" id="client-main">
+                <div class="client-name">Client...</div>
+                <div class="client-meta" id="client-meta"></div>
+                <div class="client-meta" id="client-contact"></div>
+                <div id="client-fidelity"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+                <div class="small" id="client-id"></div>
+                <div style="display:flex;gap:6px;">
+                    <button class="btn btn-primary" onclick="newDeposit()">Nouveau dépôt</button>
+                    <button class="btn btn-secondary" onclick="openFidelity()">Carte</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TICKETS -->
+        <div class="tabs">
+            <div class="tabs-header">
+                <div class="tab-btn active" data-tab="valide" onclick="switchTab('valide')">Valide</div>
+                <div class="tab-btn" data-tab="en_cours" onclick="switchTab('en_cours')">En cours</div>
+                <div class="tab-btn" data-tab="pret" onclick="switchTab('pret')">Prêts</div>
+                <div class="tab-btn" data-tab="historique" onclick="switchTab('historique')">Historique</div>
+            </div>
+            <div class="tabs-body">
+                <div class="tickets-list" id="tickets-list"></div>
+                <div class="footer-line">
+                    <div class="small" id="tickets-info"></div>
+                    <div class="small">Sélectionner un ticket pour détail ou restitution.</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- MODAL DÉTAIL -->
+<div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <div id="modal-title">Détail ticket</div>
+            <button class="close-btn" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+let clientId = null;
+let client = null;
+let tickets = [];
+let currentTab = "valide";
+
+function getQueryParam(name) {
+    const params = new URLSearchParams(window.location.search);
+    return params.get(name);
+}
+
+async function loadClient() {
+    const r = await fetch(API + "/clients");
+    const all = await r.json();
+    client = all.find(c => c.id === Number(clientId));
+    if (!client) {
+        alert("Client introuvable");
+        window.location.href = "accueil_caisse.html";
+        return;
+    }
+
+    document.getElementById("client-main").querySelector(".client-name").textContent =
+        client.prenom + " " + client.nom;
+
+    document.getElementById("client-meta").textContent =
+        (client.adresse || '') + (client.ville ? " – " + client.ville : "");
+
+    document.getElementById("client-contact").textContent =
+        (client.telephone || '') + (client.email ? " – " + client.email : "");
+
+    document.getElementById("client-id").textContent = "ID : " + client.id;
+
+    const fid = document.getElementById("client-fidelity");
+    fid.innerHTML = client.has_fidelity
+        ? '<span class="badge-fidelite">Carte fidélité active</span>'
+        : '<span class="small">Pas de carte fidélité enregistrée</span>';
+}
+
+async function loadTickets() {
+    const r = await fetch(API + "/tickets");
+    const all = await r.json();
+    tickets = all.filter(t => t.client_id === Number(clientId));
+    refreshTickets();
+}
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    refreshTickets();
+}
+
+function refreshTickets() {
+    const cont = document.getElementById("tickets-list");
+    const info = document.getElementById("tickets-info");
+    cont.innerHTML = "";
+
+    let filtered = tickets;
+    if (currentTab === "valide") {
+        filtered = tickets.filter(t => t.statut === "en_cours" || t.statut === "pret");
+    } else if (currentTab === "en_cours") {
+        filtered = tickets.filter(t => t.statut === "en_cours");
+    } else if (currentTab === "pret") {
+        filtered = tickets.filter(t => t.statut === "pret");
+    } // historique = tous
+
+    info.textContent = `${filtered.length} ticket(s)`;
+
+    const visible = filtered.slice(0,6);
+
+    visible.forEach(t => {
+        const div = document.createElement("div");
+        div.className = "ticket-row";
+
+        const chipClass = "chip-" + t.statut;
+
+        div.innerHTML = `
+            <div class="ticket-main">
+                <div>Ticket #${t.id} <span class="chip ${chipClass}">${t.statut}</span></div>
+                <div class="ticket-meta">
+                    ${new Date(t.created_at).toLocaleString()} – ${Number(t.total_ttc || 0).toFixed(2)} €
+                </div>
+            </div>
+            <div class="ticket-actions">
+                <button class="btn btn-secondary" style="padding:4px 8px;font-size:0.75rem;" onclick="viewTicketDetails(${t.id})">Détail</button>
+                <button class="btn btn-primary" style="padding:4px 8px;font-size:0.75rem;" onclick="restituerTicket(${t.id}, '${t.statut}')">Restituer</button>
+            </div>
+        `;
+        cont.appendChild(div);
+    });
+}
+
+/* Nouveau dépôt */
+async function newDeposit() {
+    if (!client) return;
+    const body = {
+        client_id: client.id,
+        store_id: client.store_id || 1
+    };
+    const res = await fetch(API + "/tickets", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body)
+    });
+    const json = await res.json();
+    if (!res.ok) {
+        alert("Erreur création ticket : " + (json.error || ''));
+        return;
+    }
+    window.location.href = "add_lines.html?ticket_id=" + json.id;
+}
+
+/* Détail ticket */
+async function viewTicketDetails(ticketId) {
+    const r = await fetch(API + `/tickets/${ticketId}/lines`);
+    const lines = await r.json();
+
+    let html = "";
+    if (!lines.length) {
+        html = "<p>Aucune ligne de prestation.</p>";
+    } else {
+        html = "<table style='width:100%;border-collapse:collapse;font-size:0.8rem;'>";
+        html += "<tr><th style='text-align:left;border-bottom:1px solid #e5e7eb;'>Article</th><th style='text-align:left;border-bottom:1px solid #e5e7eb;'>Prestation</th><th style='text-align:right;border-bottom:1px solid #e5e7eb;'>Qté</th><th style='text-align:right;border-bottom:1px solid #e5e7eb;'>TTC</th></tr>";
+        lines.forEach(l => {
+            const total = Number(l.prix_ttc) * Number(l.quantite || 1);
+            html += `<tr>
+                <td>${l.article_nom || ''}</td>
+                <td>${l.prestation_nom || ''}</td>
+                <td style="text-align:right;">${l.quantite}</td>
+                <td style="text-align:right;">${total.toFixed(2)} €</td>
+            </tr>`;
+        });
+        html += "</table>";
+        html += "<p class='small'>Réserves / défauts : à afficher ici lorsqu'on aura lié les réserves (table <code>defects</code>) à chaque ligne.</p>";
+    }
+
+    document.getElementById("modal-title").textContent = "Ticket #" + ticketId;
+    document.getElementById("modal-body").innerHTML = html;
+    document.getElementById("modal-backdrop").style.display = "flex";
+}
+function closeModal() {
+    document.getElementById("modal-backdrop").style.display = "none";
+}
+
+/* Restitution */
+async function restituerTicket(ticketId, statut) {
+    if (statut === "en_cours") {
+        const ok = confirm("Ce ticket est EN COURS.\nConfirmer la restitution quand même ?");
+        if (!ok) return;
+
+        const res = await fetch(API + `/tickets/${ticketId}/statut`, {
+            method:"PUT",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({ statut: "restitue" })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+            alert("Erreur restitution : " + (json.error || ''));
+            return;
+        }
+    } else if (statut === "pret") {
+        const res = await fetch(API + `/tickets/scan-restitution`, {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({ ticket_id: ticketId })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+            alert("Erreur restitution : " + (json.error || ''));
+            return;
+        }
+    } else {
+        alert("Ticket déjà restitué ou annulé.");
+        return;
+    }
+
+    await loadTickets();
+    alert("Ticket restitué.");
+}
+
+/* Carte fidélité (placeholder) */
+function openFidelity() {
+    alert("Onglet carte fidélité / abonnements à implémenter (compteurs, points CleanWay, etc.).");
+}
+
+/* Init */
+document.addEventListener("DOMContentLoaded", () => {
+    clientId = getQueryParam("client_id");
+    if (!clientId) {
+        alert("client_id manquant");
+        window.location.href = "accueil_caisse.html";
+        return;
+    }
+    loadClient();
+    loadTickets();
+});
+</script>
+</body>
+</html>
+ Updated code will be placed here -->

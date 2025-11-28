@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Créer un Article</title>
+<style>
+body { font-family: Arial; padding: 20px; background: #f4f4f4; }
+.container { background: white; padding: 20px; width: 400px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+label { display: block; margin-top: 12px; }
+input, select { width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #ccc; }
+button { margin-top: 15px; padding: 10px; width: 100%; background: #0078FF; color: white; border: none; border-radius: 5px; cursor: pointer; }
+#result, #error { white-space: pre-wrap; margin-top: 15px; padding: 10px; border-radius: 5px; display: none; font-size: 12px; }
+#result { background: #e9ffe9; border: 1px solid #55cc55; }
+#error { background: #ffe9e9; border: 1px solid #cc5555; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>Créer un Article</h2>
+
+    <label>Nom de l'article :</label>
+    <input type="text" id="nom" placeholder="Ex : Chemise">
+
+    <label>Catégorie :</label>
+    <select id="category_id"></select>
+
+    <button onclick="createArticle()">Créer l'article</button>
+
+    <div id="result"></div>
+    <div id="error"></div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+// Charger les catégories dans le menu déroulant
+async function loadCategories() {
+    try {
+        const res = await fetch(API + "/article-categories");
+        const data = await res.json();
+
+        const select = document.getElementById("category_id");
+        select.innerHTML = "";
+
+        data.forEach(cat => {
+            const option = document.createElement("option");
+            option.value = cat.id;
+            option.textContent = cat.nom;
+            select.appendChild(option);
+        });
+    } catch (err) {
+        alert("Erreur lors du chargement des catégories");
+        console.error(err);
+    }
+}
+
+// Créer un article
+async function createArticle() {
+    const nom = document.getElementById("nom").value;
+    const category_id = document.getElementById("category_id").value;
+
+    const resultBox = document.getElementById("result");
+    const errorBox = document.getElementById("error");
+
+    try {
+        const res = await fetch(API + "/articles", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                nom,
+                category_id: Number(category_id)
+            })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            errorBox.style.display = "block";
+            errorBox.textContent = JSON.stringify(data, null, 2);
+            resultBox.style.display = "none";
+        } else {
+            resultBox.style.display = "block";
+            resultBox.textContent = JSON.stringify(data, null, 2);
+            errorBox.style.display = "none";
+        }
+
+    } catch (err) {
+        errorBox.style.display = "block";
+        errorBox.textContent = "Erreur réseau : " + err;
+    }
+}
+
+// Charger les catégories au démarrage
+loadCategories();
+</script>
+
+</body>
+</html>
+
+
+
+
+

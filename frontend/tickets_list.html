@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF">
+    <title>Liste des Tickets – Pressing Caisse</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin:0; background:#f5f5f5; padding:20px; }
+        h1 { margin-top:0; }
+
+        .top-bar {
+            display:flex; gap:10px; align-items:center; margin-bottom:20px;
+        }
+        input, select {
+            padding:8px; border-radius:5px; border:1px solid #ccc;
+        }
+        button {
+            padding:8px 12px; border:none; cursor:pointer; border-radius:5px;
+        }
+        .primary { background:#2563eb; color:white; }
+        .danger { background:#dc2626; color:white; }
+        .secondary { background:#e5e7eb; }
+
+        table {
+            width:100%; border-collapse:collapse; background:white;
+            border-radius:8px; overflow:hidden; box-shadow:0 2px 5px rgba(0,0,0,0.1);
+        }
+        th, td {
+            padding:10px; border-bottom:1px solid #eee; text-align:left;
+        }
+        th { background:#f3f4f6; }
+        tr:hover { background:#f1f5ff; }
+
+        .status {
+            padding:4px 7px; border-radius:4px; font-size:0.85rem; font-weight:bold;
+        }
+        .en_cours { background:#fde68a; }
+        .pret { background:#bbf7d0; }
+        .restitue { background:#bfdbfe; }
+        .annule { background:#fecaca; }
+
+        .modal-bg {
+            position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center;
+        }
+        .modal {
+            background:white; padding:20px; border-radius:10px; width:400px;
+            box-shadow:0 2px 10px rgba(0,0,0,0.3);
+            max-height:80vh; overflow:auto;
+        }
+    </style>
+</head>
+<body>
+
+<button onclick="location.href='index.html'" class="secondary">⬅ Retour</button>
+
+<h1>Liste des Tickets</h1>
+
+<div class="top-bar">
+
+    <!-- Search -->
+    <input id="search" placeholder="Rechercher (nom, tel, ID)" oninput="loadTickets()">
+
+    <!-- Filter status -->
+    <select id="filter-status" onchange="loadTickets()">
+        <option value="">Statut : Tous</option>
+        <option value="en_cours">En cours</option>
+        <option value="pret">Prêt</option>
+        <option value="restitue">Restitué</option>
+        <option value="annule">Annulé</option>
+    </select>
+
+    <!-- Store filter -->
+    <select id="filter-store" onchange="loadTickets()">
+        <option value="">Tous magasins</option>
+    </select>
+
+    <!-- Refresh -->
+    <button class="secondary" onclick="loadTickets()">🔄</button>
+
+    <!-- Create new ticket -->
+    <button class="primary" onclick="location.href='new_ticket.html'">➕ Nouveau Ticket</button>
+</div>
+
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Client</th>
+        <th>Statut</th>
+        <th>Total</th>
+        <th>Restitution</th>
+        <th>Magasin</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody id="tickets-body"></tbody>
+</table>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal-bg">
+    <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+function statusLabel(s) {
+    return `<span class="status ${s}">${s.replace('_', ' ')}</span>`;
+}
+
+function openModal(html) {
+    document.getElementById("modal-bg").style.display = "flex";
+    document.getElementById("modal-content").innerHTML = html;
+}
+
+function closeModal() {
+    document.getElementById("modal-bg").style.display = "none";
+}
+
+document.getElementById("modal-bg").onclick = e => {
+    if (e.target.id === "modal-bg") closeModal();
+};
+
+async function loadStores() {
+    const r = await fetch(API + "/stores");
+    const stores = await r.json();
+    const sel = document.getElementById("filter-store");
+    stores.forEach(s => {
+        const o = document.createElement("option");
+        o.value = s.id;
+        o.textContent = s.nom;
+        sel.appendChild(o);
+    });
+}
+
+async function loadTickets() {
+    const r = await fetch(API + "/tickets");
+    const tickets = await r.json();
+
+    const search = document.getElementById("search").value.toLowerCase();
+    const filterStatus = document.getElementById("filter-status").value;
+    const filterStore = document.getElementById("filter-store").value;
+
+    let filtered = tickets.filter(t => {
+
+        // search
+        const full = `${t.client_prenom} ${t.client_nom} ${t.telephone || ''} ${t.id}`.toLowerCase();
+        if (search && !full.includes(search)) return false;
+
+        // status filter
+        if (filterStatus && t.statut !== filterStatus) return false;
+
+        // store filter
+        if (filterStore && String(t.store_id) !== filterStore) return false;
+
+        return true;
+    });
+
+    const tbody = document.getElementById("tickets-body");
+    tbody.innerHTML = "";
+
+    filtered.forEach(t => {
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+            <td>${t.id}</td>
+            <td>${t.client_prenom} ${t.client_nom}</td>
+            <td>${statusLabel(t.statut)}</td>
+            <td>${(t.total_ttc || 0).toFixed(2)} €</td>
+            <td>${t.restitution_at ? new Date(t.restitution_at).toLocaleString() : "-"}</td>
+            <td>${t.store_nom || "-"}</td>
+            <td>
+                <button class="secondary" onclick="viewDetails(${t.id})">🔎</button>
+                ${t.statut === 'en_cours' ? `<button class="primary" onclick="setStatus(${t.id}, 'pret')">🎛 Préparer</button>` : ''}
+                ${t.statut === 'pret' ? `<button class="primary" onclick="setStatus(${t.id}, 'restitue')">🎫 Rendre</button>` : ''}
+                ${t.statut !== 'restitue' ? `<button class="primary" onclick="location.href='payment.html?ticket_id=${t.id}'">💰</button>` : ''}
+                <button class="danger" onclick="setStatus(${t.id}, 'annule')">🗑</button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+}
+
+async function viewDetails(id) {
+    const r = await fetch(API + `/tickets/${id}/lines`);
+    const lines = await r.json();
+
+    let html = `<h2>Détails ticket #${id}</h2>`;
+
+    if (lines.length === 0) {
+        html += "<p>Aucune ligne.</p>";
+    } else {
+        html += "<table><tr><th>Article</th><th>Prestation</th><th>Qté</th><th>Total</th></tr>";
+        lines.forEach(l => {
+            html += `
+                <tr>
+                    <td>${l.article_nom}</td>
+                    <td>${l.prestation_nom}</td>
+                    <td>${l.quantite}</td>
+                    <td>${(l.prix_ttc * l.quantite).toFixed(2)} €</td>
+                </tr>`;
+        });
+        html += "</table>";
+    }
+
+    html += `<br><button onclick="closeModal()" class="secondary">Fermer</button>`;
+
+    openModal(html);
+}
+
+async function setStatus(id, statut) {
+    if (!confirm("Confirmer changement de statut ?")) return;
+
+    await fetch(API + `/tickets/${id}/statut`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ statut })
+    });
+
+    loadTickets();
+}
+
+loadStores();
+loadTickets();
+setInterval(loadTickets, 7000); // refresh automatique
+</script>
+
+</body>
+</html>

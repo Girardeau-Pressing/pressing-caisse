@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Tarifs par article et groupe tarifaire</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f4f4; padding:20px; }
+    .container {
+      background:white; padding:20px; border-radius:8px;
+      max-width:1100px; margin:0 auto;
+      box-shadow:0 2px 5px rgba(0,0,0,0.2);
+    }
+    h1 { margin-top:0; }
+    section { margin-top:20px; }
+    label { display:block; margin-top:10px; font-weight:bold; }
+    select, input {
+      width:100%; padding:6px; margin-top:4px;
+      border-radius:4px; border:1px solid #ccc; box-sizing:border-box;
+    }
+    .row { display:flex; gap:10px; flex-wrap:wrap; }
+    .col { flex:1; min-width:220px; }
+    table { width:100%; border-collapse:collapse; margin-top:15px; font-size:13px; }
+    th, td { border:1px solid #ddd; padding:6px; text-align:left; }
+    th { background:#f0f0f0; }
+    input.price-input {
+      width:100%; box-sizing:border-box; text-align:right;
+    }
+    .info { font-size:11px; color:#555; margin-top:5px; }
+    button {
+      padding:8px 12px; border:none; border-radius:4px;
+      cursor:pointer; margin-top:10px; font-size:13px;
+    }
+    button.primary { background:#0078ff; color:white; }
+    #result,#error {
+      margin-top:10px; padding:8px; border-radius:5px;
+      font-size:12px; white-space:pre-wrap; display:none;
+    }
+    #result { background:#e9ffe9; border:1px solid #55cc55; }
+    #error { background:#ffe9e9; border:1px solid #cc5555; }
+    .muted { color:#777; font-size:12px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Tarifs par article et groupe tarifaire</h1>
+  <p class="muted">
+    API : <code>http://localhost:3000/api</code><br>
+    Cette page permet de définir en une fois les tarifs de <b>toutes les prestations</b>
+    d’un article dans un <b>groupe tarifaire</b> (Centre ville, Centre commercial, 2025…).
+  </p>
+
+  <!-- 1. Sélection -->
+  <section>
+    <h2>1. Sélection</h2>
+    <div class="row">
+      <div class="col">
+        <label>Article</label>
+        <select id="articleSelect"></select>
+      </div>
+      <div class="col">
+        <label>Groupe tarifaire</label>
+        <select id="pricingGroupSelect"></select>
+        <div class="info">Choisis un article et un groupe pour voir / éditer toutes les prestations.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Grille des prestations -->
+  <section>
+    <h2>2. Tarifs par prestation (article + groupe sélectionnés)</h2>
+    <div class="info">
+      Pour chaque prestation, renseigne <b>au moins TTC OU HT OU Points</b>. Le serveur complètera les autres.
+      Ici, on travaille sur des tarifs <b>globaux</b> (tous magasins, toutes catégories client).
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Prestation</th>
+          <th>Prix TTC (€)</th>
+          <th>Prix HT (€)</th>
+          <th>Points CleanWay</th>
+        </tr>
+      </thead>
+      <tbody id="gridBody">
+        <tr><td colspan="4">Choisis un article et un groupe tarifaire.</td></tr>
+      </tbody>
+    </table>
+
+    <button class="primary" id="saveBtn">💾 Enregistrer tous les tarifs</button>
+
+    <div id="result"></div>
+    <div id="error"></div>
+  </section>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:3000/api';
+
+let articles = [];
+let pricingGroups = [];
+let articlePrestations = [];
+let currentArticleId = null;
+let currentGroupId = null;
+
+// On garde en mémoire la grille (une entrée par prestation)
+let gridRows = [];
+
+// Petit helper
+function safeNumber(val, decimals = 2) {
+  if (val === null || val === undefined || val === "") return "";
+  let n = Number(val);
+  return isNaN(n) ? "" : n.toFixed(decimals);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await Promise.all([
+    loadArticles(),
+    loadPricingGroups()
+  ]);
+
+  document.getElementById('articleSelect').addEventListener('change', onSelectionChange);
+  document.getElementById('pricingGroupSelect').addEventListener('change', onSelectionChange);
+  document.getElementById('saveBtn').addEventListener('click', saveAllTarifs);
+});
+
+// Chargement articles
+async function loadArticles() {
+  try {
+    const res = await fetch(API_BASE + '/articles');
+    const data = await res.json();
+    articles = data;
+
+    const sel = document.getElementById('articleSelect');
+    sel.innerHTML = '<option value="">-- Choisir un article --</option>';
+
+    data.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.nom + (a.category_name ? ' (' + a.category_name + ')' : '');
+      sel.appendChild(opt);
+    });
+  } catch (err) {
+    console.error('Erreur articles:', err);
+    alert('Erreur lors du chargement des articles');
+  }
+}
+
+// Chargement groupes tarifaires
+async function loadPricingGroups() {
+  try {
+    const res = await fetch(API_BASE + '/pricing-groups');
+    const data = await res.json();
+    pricingGroups = data;
+
+    const sel = document.getElementById('pricingGroupSelect');
+    sel.innerHTML = '<option value="">-- Choisir un groupe tarifaire --</option>';
+
+    data.forEach(pg => {
+      const opt = document.createElement('option');
+      opt.value = pg.id;
+      opt.textContent = pg.nom;
+      sel.appendChild(opt);
+    });
+  } catch (err) {
+    console.error('Erreur pricing-groups:', err);
+    alert('Erreur lors du chargement des groupes tarifaires');
+  }
+}
+
+// Quand article OU groupe change
+async function onSelectionChange() {
+  const articleSel = document.getElementById('articleSelect');
+  const groupSel = document.getElementById('pricingGroupSelect');
+
+  currentArticleId = articleSel.value ? Number(articleSel.value) : null;
+  currentGroupId = groupSel.value ? Number(groupSel.value) : null;
+
+  if (!currentArticleId || !currentGroupId) {
+    document.getElementById('gridBody').innerHTML =
+      '<tr><td colspan="4">Choisis un article et un groupe tarifaire.</td></tr>';
+    gridRows = [];
+    return;
+  }
+
+  await loadGridForArticleAndGroup(currentArticleId, currentGroupId);
+}
+
+// Charge toutes les prestations de l'article + les prix existants pour le groupe
+async function loadGridForArticleAndGroup(articleId, groupId) {
+  const gridBody = document.getElementById('gridBody');
+  gridBody.innerHTML = '<tr><td colspan="4">Chargement...</td></tr>';
+  gridRows = [];
+
+  try {
+    // 1. Récupérer toutes les prestations de l'article
+    const resAP = await fetch(API_BASE + '/article-prestations/article/' + articleId);
+    const dataAP = await resAP.json();
+    articlePrestations = Array.isArray(dataAP) ? dataAP : [];
+
+    if (!articlePrestations.length) {
+      gridBody.innerHTML = '<tr><td colspan="4">Aucune prestation définie pour cet article.</td></tr>';
+      return;
+    }
+
+    // 2. Pour chaque prestation, récupérer les tarifs existants
+    //    On appelle /article-prix/:article_prestation_id puis on filtre sur :
+    //    - pricing_group_id = groupId
+    //    - store_id IS NULL (tarif global, tous magasins)
+    //    - client_category_id IS NULL
+    const pricePromises = articlePrestations.map(ap =>
+      fetch(API_BASE + '/article-prix/' + ap.id).then(r => r.json())
+    );
+
+    const allPrices = await Promise.all(pricePromises);
+
+    // 3. Construire la grille en mémoire
+    gridRows = articlePrestations.map((ap, idx) => {
+      const pricesForAp = Array.isArray(allPrices[idx]) ? allPrices[idx] : [];
+
+      const rowForGroup = pricesForAp.find(p =>
+        p.pricing_group_id === groupId &&
+        p.store_id === null &&
+        p.client_category_id === null
+      );
+
+      return {
+        article_prestation_id: ap.id,
+        prestation_nom: ap.prestation_nom,
+        // On garde les valeurs (ou null si rien défini)
+        prix_ttc: rowForGroup ? rowForGroup.prix_ttc : null,
+        prix_ht: rowForGroup ? rowForGroup.prix_ht : null,
+        cleanway_points: rowForGroup ? rowForGroup.cleanway_points : null
+      };
+    });
+
+    // 4. Affichage
+    renderGrid();
+
+  } catch (err) {
+    console.error('Erreur loadGrid:', err);
+    gridBody.innerHTML = '<tr><td colspan="4">Erreur de chargement.</td></tr>';
+  }
+}
+
+function renderGrid() {
+  const gridBody = document.getElementById('gridBody');
+
+  if (!gridRows.length) {
+    gridBody.innerHTML = '<tr><td colspan="4">Aucune prestation trouvée.</td></tr>';
+    return;
+  }
+
+  gridBody.innerHTML = '';
+
+  gridRows.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.dataset.apId = row.article_prestation_id;
+
+    tr.innerHTML = `
+      <td>${row.prestation_nom}</td>
+      <td><input class="price-input" type="number" step="0.01"
+                 value="${safeNumber(row.prix_ttc)}"
+                 data-field="ttc"></td>
+      <td><input class="price-input" type="number" step="0.01"
+                 value="${safeNumber(row.prix_ht)}"
+                 data-field="ht"></td>
+      <td><input class="price-input" type="number" step="0.01"
+                 value="${safeNumber(row.cleanway_points, 2)}"
+                 data-field="pts"></td>
+    `;
+
+    gridBody.appendChild(tr);
+  });
+}
+
+// Enregistrer TOUTES les lignes pour l'article + groupe sélectionnés
+async function saveAllTarifs() {
+  const resultBox = document.getElementById('result');
+  const errorBox = document.getElementById('error');
+  resultBox.style.display = 'none';
+  errorBox.style.display = 'none';
+
+  if (!currentArticleId || !currentGroupId) {
+    alert("Choisis un article et un groupe tarifaire avant d'enregistrer.");
+    return;
+  }
+
+  const gridBody = document.getElementById('gridBody');
+  const rowsDOM = Array.from(gridBody.querySelectorAll('tr'));
+
+  // Construction des payloads
+  const payloads = [];
+
+  rowsDOM.forEach(tr => {
+    const apId = Number(tr.dataset.apId);
+    if (!apId) return;
+
+    const inputTTC = tr.querySelector('input[data-field="ttc"]');
+    const inputHT  = tr.querySelector('input[data-field="ht"]');
+    const inputPTS = tr.querySelector('input[data-field="pts"]');
+
+    const valTTC = inputTTC.value.trim();
+    const valHT  = inputHT.value.trim();
+    const valPTS = inputPTS.value.trim();
+
+    // Si tout est vide : on ne fait rien pour cette prestation
+    if (!valTTC && !valHT && !valPTS) return;
+
+    payloads.push({
+      article_prestation_id: apId,
+      pricing_group_id: currentGroupId,
+      store_id: null,                // tarif global tous magasins
+      client_category_id: null,      // valable pour toute catégorie client
+      prix_ttc: valTTC || null,
+      prix_ht: valHT || null,
+      cleanway_points: valPTS || null
+    });
+  });
+
+  if (!payloads.length) {
+    alert("Aucun prix renseigné. Remplis au moins une valeur TTC / HT / Points.");
+    return;
+  }
+
+  try {
+    // On appelle POST /article-prix pour chaque ligne (insert ou update)
+    const promises = payloads.map(p =>
+      fetch(API_BASE + '/article-prix', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json' },
+        body: JSON.stringify(p)
+      }).then(r => r.json())
+    );
+
+    const results = await Promise.all(promises);
+
+    resultBox.style.display = 'block';
+    resultBox.textContent = "Tarifs enregistrés pour " + results.length +
+      " prestation(s).\n\n" + JSON.stringify(results, null, 2);
+
+    // On recharge la grille pour refléter la réalité
+    await loadGridForArticleAndGroup(currentArticleId, currentGroupId);
+
+  } catch (err) {
+    console.error('Erreur saveAllTarifs:', err);
+    errorBox.style.display = 'block';
+    errorBox.textContent = "Erreur lors de l'enregistrement des tarifs : " + err;
+  }
+}
+</script>
+</body>
+</html>
+
+

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Administration – NIAGARA PRESSING</title>
+    <style>
+        body {
+            margin:0;
+            font-family: system-ui, sans-serif;
+            background:#A6E6FF;
+            color:#0b1120;
+        }
+        .app {
+            display:flex;
+            flex-direction:column;
+            height:100vh;
+        }
+        .topbar {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:10px 20px;
+            background:#00A6A6;
+            color:white;
+        }
+        .title { font-size:1.4rem;font-weight:bold; }
+        .btn { border:none;border-radius:999px;padding:8px 16px;font-size:0.95rem;cursor:pointer; }
+        .btn-ghost { background:transparent;color:white;border:1px solid rgba(255,255,255,0.5); }
+
+        .tabs {
+            display:flex;
+            gap:6px;
+            background:#f0f9ff;
+            padding:6px;
+        }
+        .tab {
+            padding:10px 14px;
+            background:#e5e7eb;
+            border-radius:8px;
+            cursor:pointer;
+            font-size:0.9rem;
+        }
+        .tab.active {
+            background:#00A6A6;
+            color:white;
+        }
+
+        .content {
+            flex:1;
+            background:#f9fafb;
+            margin:10px;
+            border-radius:12px;
+            padding:20px;
+            box-shadow:0 2px 6px rgba(0,0,0,0.1);
+            overflow:auto;
+        }
+
+        .section-title { font-size:1.2rem;font-weight:bold;margin-bottom:10px; }
+        .form-row { display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+        .form-group { margin-bottom:10px; display:flex; flex-direction:column; }
+        .form-group label { font-size:0.85rem;font-weight:600;margin-bottom:2px; }
+        .form-group input, .form-group select {
+            padding:6px 8px;
+            font-size:0.95rem;
+            border-radius:6px;
+            border:2px solid #d1d5db;
+        }
+        .btn-save {
+            background:#22c55e;
+            color:white;
+            font-weight:bold;
+            margin-top:10px;
+        }
+        .btn-small { padding:4px 10px;font-size:0.8rem;border-radius:999px;border:none;cursor:pointer; }
+        .list {
+            border-radius:8px;
+            background:white;
+            padding:10px;
+            box-shadow:0 1px 3px rgba(0,0,0,0.08);
+            max-height:260px;
+            overflow:auto;
+        }
+        .list-item { padding:8px 10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; border:1px solid #cbd5e1; margin-bottom:6px; background:white; }
+        .list-item:nth-child(odd){ background:#f3f4f6; }
+        .list-item.active {
+            background:#2c598f !important;
+            color:white !important;
+            border:2px solid #001F32 !important;
+        }
+        .emp-filter-row { display:flex; gap:6px; margin:4px 0; }
+        .emp-filter-btn { padding:4px 10px; font-size:0.8rem; border-radius:999px; border:none; cursor:pointer; background:#e5e7eb; }
+        .emp-filter-btn.active { background:#2563eb; color:white; }
+        .list-item.emp-archived { background:#e5e7eb !important; color:#6b7280; }
+        .list-item.emp-active { background:#dbeafe; color:#1d4ed8; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <div class="title">NIAGARA PRESSING – Administration</div>
+        <button class="btn btn-ghost" onclick="window.location.href='login_salarie.html'">⬅ Retour caisse</button>
+    </div>
+
+    <div class="tabs">
+        <div class="tab" onclick="showTab('stores')">Magasins</div>
+        <div class="tab" onclick="showTab('employees')">Salariés</div>
+        <div class="tab" onclick="showTab('tva')">TVA & CleanWay</div>
+        <div class="tab" onclick="showTab('compta')">Comptes comptables</div>
+        <div class="tab" onclick="showTab('fidelite')">Fidélité</div>
+        <div class="tab" onclick="showTab('security')">Sécurité</div>
+    </div>
+
+    <!-- ONGLET MAGASINS -->
+    <div class="content" id="tab-stores" style="display:none;">
+        <div class="section-title">Magasins</div>
+        <div class="form-row">
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Nom du magasin</label>
+                <input id="store-name" type="text" placeholder="Pressing Jaurès">
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Code magasin</label>
+                <input id="store-code" type="text" placeholder="JAURES" maxlength="20">
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Email</label>
+                <input id="store-email" type="email" placeholder="contact@pressing.fr">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group" style="flex:2;min-width:260px;">
+                <label>Adresse</label>
+                <input id="store-address" type="text" placeholder="12 rue de la République">
+            </div>
+            <div class="form-group" style="flex:1;min-width:100px;">
+                <label>Code postal</label>
+                <input id="store-cp" type="text" placeholder="87000">
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>Ville</label>
+                <input id="store-city" type="text" placeholder="LIMOGES">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>Téléphone</label>
+                <input id="store-phone" type="text" placeholder="05 55 00 00 00">
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>N° TVA intracom</label>
+                <input id="store-tva" type="text" placeholder="FR00123456789">
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>SIRET</label>
+                <input id="store-siret" type="text" placeholder="123 456 789 00012">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Groupe tarifaire</label>
+                <select id="store-pricing-group"></select>
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Convoyeur</label>
+                <select id="store-has-conveyor">
+                    <option value="false">Sans convoyeur</option>
+                    <option value="true">Avec convoyeur</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Magasin de cette caisse</label>
+                <select id="store-is-default">
+                    <option value="false">Non</option>
+                    <option value="true">Oui</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group" style="flex:1;min-width:200px;">
+                <label>Logo du magasin (PNG/JPG)</label>
+                <input id="store-logo" type="file" accept="image/*">
+            </div>
+        </div>
+        <button class="btn btn-save" onclick="saveStore()">💾 Enregistrer le magasin</button>
+        <h4>Magasins existants</h4>
+        <div class="list" id="stores-list"></div>
+    </div>
+
+    <!-- ONGLET SALARIÉS -->
+    <div class="content" id="tab-employees" style="display:none;">
+        <div class="section-title">Salariés</div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Afficher</label>
+                <div class="emp-filter-row">
+                    <button type="button" class="emp-filter-btn active" onclick="setEmpFilter('active')">Actifs</button>
+                    <button type="button" class="emp-filter-btn" onclick="setEmpFilter('archived')">Archivés</button>
+                    <button type="button" class="emp-filter-btn" onclick="setEmpFilter('all')">Tous</button>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>Prénom</label>
+                <input id="emp-firstname" type="text" placeholder="Emma">
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>Nom</label>
+                <input id="emp-lastname" type="text" placeholder="Dupont">
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;">
+                <label>Actif</label>
+                <select id="emp-active">
+                    <option value="true">Oui</option>
+                    <option value="false">Non</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Affectation aux magasins</label>
+            <div id="emp-stores-checkboxes"></div>
+        </div>
+        <button class="btn btn-save" onclick="saveEmployee()">💾 Enregistrer le salarié</button>
+        <h4>Liste des salariés</h4>
+        <div class="list" id="employees-list"></div>
+    </div>
+
+    <!-- ONGLET TVA & CLEANWAY -->
+    <div class="content" id="tab-tva">
+        <div class="section-title">TVA & CleanWay</div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Taux TVA standard (%)</label>
+                <input id="tva" type="number" step="0.1" value="20.0">
+            </div>
+            <div class="form-group">
+                <label>Valeur point CleanWay (€ TTC)</label>
+                <input id="cw-value" type="number" step="0.001" value="0.264">
+            </div>
+        </div>
+        <button class="btn btn-save" onclick="saveTVA()">💾 Enregistrer</button>
+    </div>
+
+    <!-- ONGLET COMPTES COMPTABLES -->
+    <div class="content" id="tab-compta" style="display:none;">
+        <div class="section-title">Comptes comptables</div>
+        <div class="form-group"><label>Pressing : </label><input id="acc-pressing" type="text"></div>
+        <div class="form-group"><label>Blanchisserie : </label><input id="acc-blanch" type="text"></div>
+        <div class="form-group"><label>Ameublement : </label><input id="acc-ameub" type="text"></div>
+        <div class="form-group"><label>Tapis : </label><input id="acc-tapis" type="text"></div>
+        <div class="form-group"><label>Repassage : </label><input id="acc-repassage" type="text"></div>
+        <div class="form-group"><label>Couture : </label><input id="acc-couture" type="text"></div>
+        <div class="form-group"><label>Traitement : </label><input id="acc-traitement" type="text"></div>
+        <div class="form-group"><label>TVA 20% : </label><input id="acc-tva" type="text"></div>
+        <div class="form-group"><label>Espèces : </label><input id="acc-espece" type="text"></div>
+        <div class="form-group"><label>Carte Bancaire : </label><input id="acc-cb" type="text"></div>
+        <div class="form-group"><label>Chèques : </label><input id="acc-cheque" type="text"></div>
+        <button class="btn btn-save" onclick="saveAccounts()">💾 Enregistrer</button>
+    </div>
+
+    <!-- ONGLET FIDÉLITÉ (placeholder) -->
+    <div class="content" id="tab-fidelite" style="display:none;">
+        <div class="section-title">Fidélité & Abonnements</div>
+        <p>À venir : configuration des cartes de fidélité et abonnements chemises.</p>
+    </div>
+
+    <!-- ONGLET SÉCURITÉ -->
+    <div class="content" id="tab-security" style="display:none;">
+        <div class="section-title">Sécurité</div>
+        <div class="form-group">
+            <label>Code administrateur (6 chiffres)</label>
+            <input id="admin-code" type="password" maxlength="6" placeholder="000000">
+        </div>
+        <button class="btn btn-save" onclick="saveAdminCode()">💾 Enregistrer le code admin</button>
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+let stores = [];
+let employees = [];
+let empFilter = 'active';
+
+function showTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.content').forEach(c => c.style.display='none');
+    const btn = document.querySelector(`.tab[onclick="showTab('${tab}')"]`);
+    if (btn) btn.classList.add('active');
+    const pane = document.getElementById(`tab-${tab}`);
+    if (pane) pane.style.display = 'block';
+}
+
+// SETTINGS TVA
+async function loadSettings() {
+    try {
+        const res = await fetch(API + "/settings");
+        const s = await res.json();
+        if (!s) return;
+        if (s.tva !== undefined) document.getElementById("tva").value = s.tva;
+        if (s.cleanway_point_value !== undefined) document.getElementById("cw-value").value = s.cleanway_point_value;
+        if (s.admin_code) document.getElementById("admin-code").placeholder = s.admin_code;
+    } catch (err) {
+        console.error("Erreur chargement settings :", err);
+    }
+}
+
+async function saveTVA() {
+    const tva = parseFloat(document.getElementById("tva").value);
+    const cw = parseFloat(document.getElementById("cw-value").value);
+    if (isNaN(tva) || isNaN(cw)) {
+        alert("Valeurs invalides");
+        return;
+    }
+    try {
+        const res = await fetch(API + "/settings", {
+            method:"PUT",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({ tva, cleanway_point_value: cw })
+        });
+        if (!res.ok) {
+            const j = await res.json().catch(()=>({}));
+            alert("Erreur serveur: " + (j.error || res.status));
+            return;
+        }
+        alert("Paramètres TVA / CleanWay enregistrés");
+    } catch (err) {
+        console.error("Erreur saveTVA:", err);
+    }
+}
+
+// COMPTES COMPTABLES
+async function loadAccounts() {
+    try {
+        const res = await fetch(API + "/accounting-codes");
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return;
+        const map = {
+            pressing: "acc-pressing",
+            blanchisserie: "acc-blanch",
+            ameublement: "acc-ameub",
+            tapis: "acc-tapis",
+            repassage: "acc-repassage",
+            couture: "acc-couture",
+            traitement: "acc-traitement",
+            tva20: "acc-tva",
+            espece: "acc-espece",
+            cb: "acc-cb",
+            cheque: "acc-cheque"
+        };
+        rows.forEach(r => {
+            const id = map[r.famille];
+            if (!id) return;
+            const input = document.getElementById(id);
+            if (!input) return;
+            input.value = r.code;
+            input.dataset.id = r.id;
+        });
+    } catch (err) {
+        console.error("Erreur loadAccounts:", err);
+    }
+}
+
+async function saveAccounts() {
+    try {
+        const fields = document.querySelectorAll('[id^="acc-"]');
+        const updates = [];
+        for (const f of fields) {
+            const id = f.dataset.id;
+            if (!id) continue;
+            const code = f.value.trim();
+            if (!/^[0-9]{6,12}$/.test(code)) {
+                alert("Code comptable invalide: " + code);
+                return;
+            }
+            updates.push({ id, code });
+        }
+        const res = await fetch(API + "/accounting-codes", {
+            method:"PUT",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({ codes: updates })
+        });
+        if (!res.ok) {
+            const j = await res.json().catch(()=>({}));
+            alert("Erreur: " + (j.error || res.status));
+            return;
+        }
+        alert("Comptes enregistrés");
+    } catch (err) {
+        console.error("Erreur saveAccounts:", err);
+    }
+}
+
+// MAGASINS
+async function loadStores() {
+    try {
+        const res = await fetch(API + "/stores");
+        stores = await res.json();
+        renderStoresList();
+        fillPricingGroups();
+        fillEmpStoresCheckboxes();
+    } catch (err) {
+        console.error("Erreur loadStores:", err);
+    }
+}
+
+function renderStoresList() {
+    const cont = document.getElementById("stores-list");
+    if (!cont) return;
+    cont.innerHTML = "";
+    stores.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `<span>${s.nom} – ${s.ville || ''}</span>`;
+        div.onclick = () => fillStoreForm(s);
+        cont.appendChild(div);
+    });
+}
+
+async function fillPricingGroups() {
+    try {
+        const res = await fetch(API + "/pricing-groups");
+        const groups = await res.json();
+        const select = document.getElementById("store-pricing-group");
+        if (!select) return;
+        select.innerHTML = "";
+        groups.forEach(g => {
+            const opt = document.createElement("option");
+            opt.value = g.id;
+            opt.textContent = g.nom;
+            select.appendChild(opt);
+        });
+    } catch (err) {
+        console.error("Erreur fillPricingGroups:", err);
+    }
+}
+
+function fillStoreForm(s) {
+    document.getElementById("store-name").value = s.nom || "";
+    document.getElementById("store-code").value = s.code || "";
+    document.getElementById("store-email").value = s.email || "";
+    document.getElementById("store-address").value = s.adresse || "";
+    document.getElementById("store-cp").value = s.cp || "";
+    document.getElementById("store-city").value = s.ville || "";
+    document.getElementById("store-phone").value = s.telephone || "";
+    document.getElementById("store-tva").value = s.tva_intracom || "";
+    document.getElementById("store-siret").value = s.siret || "";
+    if (s.pricing_group_id) document.getElementById("store-pricing-group").value = s.pricing_group_id;
+    document.getElementById("store-has-conveyor").value = s.has_conveyor ? "true" : "false";
+    document.getElementById("store-is-default").value = s.is_default ? "true" : "false";
+    document.getElementById("store-name").dataset.id = s.id;
+}
+
+async function saveStore() {
+    try {
+        const id = document.getElementById("store-name").dataset.id || null;
+        const code = document.getElementById("store-code").value.trim();
+        const name = document.getElementById("store-name").value.trim();
+
+        if (!code) {
+            alert("Le code magasin est obligatoire");
+            return;
+        }
+        if (!name) {
+            alert("Le nom du magasin est obligatoire");
+            return;
+        }
+
+        // Vérifier code dupliqué si modification
+        if (id) {
+            const duplicate = stores.find(s => s.code === code && String(s.id) !== id);
+            if (duplicate) {
+                const ok = confirm("⚠ Le code magasin existe déjà. Confirmer la modification ?");
+                if (!ok) return;
+            }
+        }
+
+        const body = {
+            code,
+            nom: name,
+            email: document.getElementById("store-email").value.trim() || null,
+            adresse: document.getElementById("store-address").value.trim() || null,
+            cp: document.getElementById("store-cp").value.trim() || null,
+            ville: document.getElementById("store-city").value.trim() || null,
+            telephone: document.getElementById("store-phone").value.trim() || null,
+            tva_intracom: document.getElementById("store-tva").value.trim() || null,
+            siret: document.getElementById("store-siret").value.trim() || null,
+            pricing_group_id: document.getElementById("store-pricing-group").value || null,
+            has_conveyor: document.getElementById("store-has-conveyor").value === "true",
+            is_default: document.getElementById("store-is-default").value === "true"
+        };
+
+        const method = id ? "PUT" : "POST";
+        const url = id ? API + "/stores/" + id : API + "/stores";
+
+        const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        const storeRes = await res.json().catch(()=>null);
+        if (!res.ok) {
+            alert("Erreur sauvegarde magasin: " + (storeRes.error || res.status));
+            return;
+        }
+
+        alert("Magasin enregistré");
+
+        // Upload logo si fichier choisi
+        const file = document.getElementById("store-logo").files[0];
+        if (file && storeRes?.id) {
+            try {
+                const formData = new FormData();
+                formData.append("logo", file);
+                await fetch(API + "/stores/logo/" + storeRes.id, {
+                    method: "POST",
+                    body: formData
+                });
+            } catch (err) {
+                console.error("Erreur upload logo:", err);
+            }
+        }
+
+        document.getElementById("store-name").dataset.id = "";
+        loadStores();
+        document.getElementById("store-logo").value = "";
+
+    } catch (err) {
+        console.error("Erreur saveStore:", err);
+    }
+}
+
+// SALARIÉS
+function fillEmpStoresCheckboxes(selectedIds = []) {
+    const cont = document.getElementById("emp-stores-checkboxes");
+    if (!cont) return;
+    cont.innerHTML = "";
+
+    stores.forEach(s => {
+        const label = document.createElement("label");
+        label.style.marginRight = "10px";
+        label.style.display = "inline-flex";
+        label.style.alignItems = "center";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "emp-store-check";
+        cb.value = s.id;
+        if (Array.isArray(selectedIds) && selectedIds.includes(s.id)) {
+            cb.checked = true;
+        }
+        label.appendChild(cb);
+        const code = s.code || s.nom || ("Magasin " + s.id);
+        label.appendChild(document.createTextNode(" " + code));
+        cont.appendChild(label);
+    });
+}
+
+function clearEmployeeForm() {
+    document.getElementById("emp-firstname").value = "";
+    document.getElementById("emp-lastname").value = "";
+    document.getElementById("emp-active").value = "true";
+    document.getElementById("emp-firstname").dataset.id = "";
+    document.querySelectorAll('.emp-store-check').forEach(cb => cb.checked = false);
+}
+
+
+async function fillEmployeeForm(e) {
+    document.getElementById("emp-firstname").value = e.prenom || "";
+    document.getElementById("emp-lastname").value = e.nom || "";
+    document.getElementById("emp-active").value = e.actif ? "true" : "false";
+    document.getElementById("emp-firstname").dataset.id = e.id;
+    fillEmpStoresCheckboxes(e.stores || []);
+}
+
+async function saveEmployee() {
+    const id = document.getElementById("emp-firstname").dataset.id || null;
+    const prenom = document.getElementById("emp-firstname").value.trim();
+    const nom = document.getElementById("emp-lastname").value.trim();
+    const actif = document.getElementById("emp-active").value === "true";
+
+    const stores = Array.from(document.querySelectorAll(".emp-store-check:checked")).map(cb => Number(cb.value));
+
+    if (!prenom || !nom) return alert("Prénom + nom obligatoires");
+
+    const body = { prenom, nom, actif, stores };
+    const url = id ? API + "/employees/" + id : API + "/employees";
+    const method = id ? "PUT" : "POST";
+
+    const res = await fetch(url, {
+        method,
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(body)
+    });
+    if (!res.ok) return alert("Erreur sauvegarde salarié");
+
+    alert("Salarié enregistré");
+    document.getElementById("emp-firstname").dataset.id = "";
+
+    loadEmployees();
+    clearEmployeeForm();
+}
+async function loadEmployees() {
+    try {
+        const res = await fetch(API + "/employees");
+        employees = await res.json();
+        renderEmployeesList();
+    } catch (err) {
+        console.error("Erreur loadEmployees:", err);
+    }
+}
+
+function setEmpFilter(filter) {
+    empFilter = filter;
+    document.querySelectorAll('.emp-filter-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.querySelector(`.emp-filter-btn[onclick="setEmpFilter('${filter}')"]`);
+    if (btn) btn.classList.add('active');
+    renderEmployeesList();
+}
+
+function selectEmployeeRow(row, e) {
+    document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
+    row.classList.add('active');
+    fillEmployeeForm(e);
+}
+
+async function deleteEmployee(id) {
+    if (!confirm("⚠ Voulez‑vous vraiment supprimer ce salarié ?")) return;
+    if (!confirm("Cette action est définitive. Confirmer ?")) return;
+
+    try {
+        const res = await fetch(API + "/employees/" + id, { method: "DELETE" });
+        const j = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+            alert(j.error || "Erreur suppression : veuillez vérifier qu'il n'a aucun ticket.");
+            return;
+        }
+
+        alert("Salarié supprimé !");
+        loadEmployees();
+        clearEmployeeForm();
+    } catch (err) {
+        console.error("Erreur deleteEmployee", err);
+        alert("Erreur connexion au serveur lors de la suppression");
+    }
+}
+
+function renderEmployeesList() {
+    const cont = document.getElementById("employees-list");
+    if (!cont) return;
+    cont.innerHTML = "";
+
+    let list = employees.slice();
+    if (empFilter === 'active') list = list.filter(e => e.actif);
+    else if (empFilter === 'archived') list = list.filter(e => !e.actif);
+
+    list.forEach(e => {
+        const div = document.createElement("div");
+        div.className = "list-item " + (e.actif ? "emp-active" : "emp-archived");
+
+        const full = `${e.prenom || ''} ${e.nom || ''}`.trim();
+        const codeStores = (e.stores || [])
+            .map(id => stores.find(s => s.id === id)?.code || "?")
+            .join(", ");
+        const suffix = e.actif ? '' : ' [ARCHIVÉ]';
+
+        let deleteBtn = "";
+        if (!e.actif) {
+            deleteBtn = `<button class='btn-small' style='background:#ef4444;color:white;margin-left:6px;' onclick='deleteEmployee(${e.id});event.stopPropagation();'>🗑</button>`;
+        }
+
+        div.innerHTML = `<span><strong>${full}</strong>${suffix}<br><small>Magasins : ${codeStores || '–'}</small></span><span>${deleteBtn}</span>`;
+        div.onclick = () => selectEmployeeRow(div, e);
+        cont.appendChild(div);
+    });
+}
+
+window.addEventListener("load", () => {
+    showTab('stores');
+    loadSettings();
+    loadAccounts();
+    loadStores();
+    loadEmployees();
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+

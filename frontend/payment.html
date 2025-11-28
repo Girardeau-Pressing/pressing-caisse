@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Paiement Ticket – Pressing</title>
+<style>
+body { font-family:system-ui,sans-serif;background:#f5f5f5;padding:20px; }
+.card { background:white;padding:20px;border-radius:6px;max-width:400px;margin:auto;
+        box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+input,select { width:100%;padding:10px;margin:5px 0;border:1px solid #ccc;border-radius:6px; }
+button { padding:10px;border:none;border-radius:4px;cursor:pointer;width:100%; }
+.primary { background:#2563eb;color:white; }
+.offline { background:#b91c1c;color:white;padding:6px;text-align:center;margin-bottom:10px;
+           display:none; }
+.success { background:#e8ffed;color:#15803d;padding:8px;border-radius:6px;margin-top:10px; }
+.error { background:#ffecec;color:#b91c1c;padding:8px;border-radius:6px;margin-top:10px; }
+</style>
+</head>
+<body>
+
+<div id="offline-banner" class="offline">⚠ Mode Hors-Ligne — Paiements stockés en attente</div>
+
+<div class="card">
+    <h2>Paiement Ticket</h2>
+    <input type="number" id="ticket-id" placeholder="N° Ticket">
+    <input type="number" id="amount" placeholder="Montant €" step="0.01">
+    <select id="type">
+        <option value="especes">Espèces</option>
+        <option value="cb">Carte bancaire</option>
+        <option value="cheque">Chèque</option>
+        <option value="cleanway">CleanWay</option>
+    </select>
+    <button class="primary" onclick="pay()">Encaisser</button>
+
+    <div id="status"></div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+const OFFLINE_KEY = "offline_payments";
+
+/* ➜ Affichage bannière Hors-Ligne */
+function updateOfflineBanner() {
+    document.getElementById("offline-banner").style.display =
+        navigator.onLine ? "none" : "block";
+}
+window.addEventListener("online", () => { updateOfflineBanner(); syncOfflinePayments(); });
+window.addEventListener("offline", updateOfflineBanner);
+updateOfflineBanner();
+
+/* ➜ Fonction de paiement ONLINE */
+async function sendPaymentOnline(ticketId, body) {
+    return fetch(`${API}/tickets/${ticketId}/payments`, {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body)
+    });
+}
+
+/* ➜ SAVE paiement en local si offline */
+function savePaymentOffline(ticketId, body) {
+    const existing = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "[]");
+    existing.push({
+        ticket_id: ticketId,
+        body,
+        created_at: new Date().toISOString()
+    });
+    localStorage.setItem(OFFLINE_KEY, JSON.stringify(existing));
+}
+
+/* ➜ SYNC automatique quand Internet revient */
+async function syncOfflinePayments() {
+    let queue = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "[]");
+    if (!queue.length) return;
+
+    const remaining = [];
+    console.log("🔄 Synchronisation offline :", queue.length);
+
+    for (const p of queue) {
+        try {
+            const res = await sendPaymentOnline(p.ticket_id, p.body);
+            if (!res.ok) {
+                remaining.push(p);
+            }
+        } catch (e) {
+            remaining.push(p);
+        }
+    }
+    localStorage.setItem(OFFLINE_KEY, JSON.stringify(remaining));
+    updateStatus(`Synchronisation effectuée (${queue.length - remaining.length}/${queue.length})`);
+}
+
+/* ➜ Fonction principale de paiement */
+async function pay() {
+    const ticketId = document.getElementById("ticket-id").value.trim();
+    const amount = Number(document.getElementById("amount").value);
+    const type = document.getElementById("type").value;
+
+    if (!ticketId || amount <= 0)
+        return updateStatus("⛔ Remplir ticket + montant", true);
+
+    const body = {
+        montant: amount,
+        type_paiement: type,
+        details: { caisse: "CAISSE1" } // à personnaliser plus tard
+    };
+
+    if (!navigator.onLine) {
+        savePaymentOffline(ticketId, body);
+        updateStatus("💾 Paiement enregistré en local (hors-ligne)");
+        return;
+    }
+
+    try {
+        const res = await sendPaymentOnline(ticketId, body);
+        const json = await res.json();
+
+        if (!res.ok) {
+            updateStatus("⚠ Stocké en attente : " + json.error, true);
+            savePaymentOffline(ticketId, body);
+        } else {
+            updateStatus("✔ Paiement OK — Synchro effectuée");
+            syncOfflinePayments(); // au cas où
+        }
+    } catch (err) {
+        savePaymentOffline(ticketId, body);
+        updateStatus("📴 Réseau indisponible — Paiement stocké", true);
+    }
+}
+
+/* Affichage messages */
+function updateStatus(msg, error = false) {
+    document.getElementById("status").innerHTML =
+        `<div class="${error ? 'error' : 'success'}">${msg}</div>`;
+}
+</script>
+
+</body>
+</html>

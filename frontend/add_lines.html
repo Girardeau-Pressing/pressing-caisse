@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ajouter des articles au ticket</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background:#f5f5f5; padding:20px; }
+        .card { background:white; padding:15px; border-radius:8px;
+                box-shadow:0 2px 4px rgba(0,0,0,0.1); margin-bottom:20px; }
+        select, input { width:100%; padding:8px; margin:5px 0 15px; border:1px solid #ccc; border-radius:5px; }
+        button { padding:10px 15px; border:none; cursor:pointer; border-radius:5px; }
+        .primary { background:#2563eb; color:white; }
+        .secondary { background:#e5e7eb; }
+        .success { color:#15803d; }
+        table { width:100%; border-collapse:collapse; }
+        th, td { border:1px solid #ddd; padding:8px; }
+        th { background:#f3f4f6; }
+    </style>
+</head>
+<body>
+
+<button onclick="location.href='index.html'" class="secondary">⬅ Retour</button>
+
+<h1>Ajouter des articles au ticket</h1>
+<p id="ticket-info"></p>
+
+<div class="card">
+    <h2>Ajouter une ligne</h2>
+
+    <label>Article</label>
+    <select id="article-select" onchange="loadPrestations()"></select>
+
+    <label>Prestation</label>
+    <select id="prestation-select"></select>
+
+    <label>Quantité</label>
+    <input type="number" id="quantite" value="1" min="1">
+
+    <button onclick="addLine()" class="primary">➕ Ajouter</button>
+    <p id="add-msg"></p>
+</div>
+
+<div class="card">
+    <h2>Lignes du ticket</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Article</th>
+                <th>Prestation</th>
+                <th>Qté</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody id="lines-body"></tbody>
+    </table>
+
+    <h3>Total TTC : <span id="total-ttc">0.00</span> €</h3>
+</div>
+
+<button class="primary" onclick="finishTicket()">✔ Terminer</button>
+
+<script>
+const API = "http://localhost:3000/api";
+const ticketId = new URLSearchParams(window.location.search).get("ticket_id");
+
+if (!ticketId) {
+    alert("Ticket ID manquant");
+    location.href = "new_ticket.html";
+}
+
+document.getElementById("ticket-info").textContent = "Ticket #" + ticketId;
+
+/* -----------------------------
+   LOAD ARTICLES
+----------------------------- */
+async function loadArticles() {
+    const r = await fetch(API + "/articles");
+    const articles = await r.json();
+
+    const sel = document.getElementById("article-select");
+    articles.forEach(a => {
+        const o = document.createElement("option");
+        o.value = a.id;
+        o.textContent = a.nom;
+        sel.appendChild(o);
+    });
+
+    loadPrestations(); // charge prestations pour premier article
+}
+
+/* -----------------------------
+   LOAD PRESTATIONS FOR ARTICLE
+----------------------------- */
+async function loadPrestations() {
+    const articleId = document.getElementById("article-select").value;
+
+    const r = await fetch(API + "/article-prestations/article/" + articleId);
+    const prestas = await r.json();
+
+    const sel = document.getElementById("prestation-select");
+    sel.innerHTML = "";
+
+    prestas.forEach(p => {
+        const o = document.createElement("option");
+        o.value = p.prestation_id;
+        o.textContent = p.prestation_nom;
+        sel.appendChild(o);
+    });
+}
+
+/* -----------------------------
+   ADD LINE
+----------------------------- */
+async function addLine() {
+    const data = {
+        article_id: document.getElementById("article-select").value,
+        prestation_id: document.getElementById("prestation-select").value,
+        quantite: document.getElementById("quantite").value
+    };
+
+    const res = await fetch(API + `/tickets/${ticketId}/lines`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(data)
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+        document.getElementById("add-msg").textContent = "Erreur : " + json.error;
+        document.getElementById("add-msg").style.color = "red";
+        return;
+    }
+
+    document.getElementById("add-msg").textContent = "Ligne ajoutée ✔";
+    document.getElementById("add-msg").style.color = "green";
+
+    loadLines();
+}
+
+/* -----------------------------
+   LOAD TICKET LINES
+----------------------------- */
+async function loadLines() {
+    const r = await fetch(API + `/tickets/${ticketId}/lines`);
+    const lines = await r.json();
+
+    const tbody = document.getElementById("lines-body");
+    tbody.innerHTML = "";
+
+    let total = 0;
+
+    lines.forEach(l => {
+        const tr = document.createElement("tr");
+        const totalLine = l.prix_ttc * l.quantite;
+        total += totalLine;
+
+        tr.innerHTML = `
+            <td>${l.article_nom}</td>
+            <td>${l.prestation_nom}</td>
+            <td>${l.quantite}</td>
+            <td>${totalLine.toFixed(2)} €</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById("total-ttc").textContent = total.toFixed(2);
+}
+
+/* -----------------------------
+   FINISH TICKET
+----------------------------- */
+function finishTicket() {
+    if (confirm("Terminer ce ticket et passer au paiement ?")) {
+        location.href = "payment.html?ticket_id=" + ticketId;
+    }
+}
+
+loadArticles();
+loadLines();
+</script>
+
+</body>
+</html>

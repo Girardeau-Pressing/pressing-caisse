@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Créer une Commande / Ticket</title>
+
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            margin: 20px;
+            background: #f7f7f7;
+        }
+        .card {
+            background: #fff;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+        input, select {
+            width: 100%;
+            padding: 6px;
+            margin-top: 4px;
+        }
+        button {
+            padding: 8px 14px;
+            margin-top: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button.primary {
+            background: #2563eb;
+            color: #fff;
+        }
+        button.secondary {
+            background: #ddd;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 6px;
+        }
+        th {
+            background: #eee;
+        }
+    </style>
+
+</head>
+<body>
+
+<h1>Créer une Commande (Ticket)</h1>
+
+<div class="card">
+    <h2>1. Sélection du client & du magasin</h2>
+
+    <label>Client</label>
+    <select id="client-select">
+        <option value="">-- choisir un client --</option>
+    </select>
+
+    <label>Magasin</label>
+    <select id="store-select">
+        <option value="">-- choisir un magasin --</option>
+    </select>
+
+    <button class="primary" id="btn-create-ticket">Créer le ticket</button>
+
+    <p id="ticket-info"></p>
+</div>
+
+<div class="card" id="line-section" style="display:none;">
+    <h2>2. Ajouter un article</h2>
+
+    <label>Article</label>
+    <select id="article-select">
+        <option value="">-- choisir --</option>
+    </select>
+
+    <label>Prestation</label>
+    <select id="prestation-select">
+        <option value="">-- choisir article d'abord --</option>
+    </select>
+
+    <label>Quantité</label>
+    <input type="number" id="line-qty" value="1" min="1">
+
+    <button class="primary" id="btn-add-line">Ajouter au ticket</button>
+
+    <p id="line-message"></p>
+</div>
+
+<div class="card" id="ticket-lines" style="display:none;">
+    <h2>3. Contenu du ticket</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Article</th>
+                <th>Prestation</th>
+                <th>Prix TTC</th>
+                <th>Qté</th>
+            </tr>
+        </thead>
+        <tbody id="lines-body"></tbody>
+    </table>
+
+    <h3>Total : <span id="ticket-total">0.00 €</span></h3>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+let currentTicketId = null;
+let articles = [];
+let prestations = [];
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadClients();
+    loadStores();
+    loadArticles();
+
+    document.getElementById("btn-create-ticket").onclick = createTicket;
+    document.getElementById("btn-add-line").onclick = addLine;
+});
+
+/* -------------------------
+   Charger données initiales
+-------------------------- */
+async function loadClients() {
+    const res = await fetch(API + "/clients");
+    const list = await res.json();
+
+    const sel = document.getElementById("client-select");
+    list.forEach(c => {
+        sel.add(new Option(c.prenom + " " + c.nom + " (" + c.id + ")", c.id));
+    });
+}
+
+async function loadStores() {
+    const res = await fetch(API + "/stores");
+    const list = await res.json();
+
+    const sel = document.getElementById("store-select");
+    list.forEach(s => {
+        sel.add(new Option(s.nom + " (" + s.code + ")", s.id));
+    });
+}
+
+async function loadArticles() {
+    const res = await fetch(API + "/articles");
+    articles = await res.json();
+
+    const sel = document.getElementById("article-select");
+    articles.forEach(a => sel.add(new Option(a.nom, a.id)));
+
+    sel.onchange = loadPrestationsForArticle;
+}
+
+async function loadPrestationsForArticle() {
+    const articleId = document.getElementById("article-select").value;
+    if (!articleId) return;
+
+    const res = await fetch(API + "/article-prestations/article/" + articleId);
+    prestations = await res.json();
+
+    const sel = document.getElementById("prestation-select");
+    sel.innerHTML = "<option value=''>-- choisir --</option>";
+
+    prestations.forEach(p =>
+        sel.add(new Option(p.prestation_nom, p.prestation_id))
+    );
+}
+
+/* -------------------------
+   1. Création du ticket
+-------------------------- */
+async function createTicket() {
+    const clientId = document.getElementById("client-select").value;
+    const storeId = document.getElementById("store-select").value;
+
+    if (!clientId || !storeId) {
+        alert("Choisir client + magasin");
+        return;
+    }
+
+    const res = await fetch(API + "/tickets", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ client_id: clientId, store_id: storeId })
+    });
+
+    const ticket = await res.json();
+
+    if (ticket.error) {
+        alert(ticket.error);
+        return;
+    }
+
+    currentTicketId = ticket.id;
+
+    document.getElementById("ticket-info").innerHTML =
+        "Ticket créé : <b>#"+ticket.id+"</b>";
+
+    document.getElementById("line-section").style.display = "block";
+    document.getElementById("ticket-lines").style.display = "block";
+
+    loadLines();
+}
+
+/* -------------------------
+   2. Ajouter une ligne
+-------------------------- */
+async function addLine() {
+    if (!currentTicketId) return;
+
+    const articleId = document.getElementById("article-select").value;
+    const prestationId = document.getElementById("prestation-select").value;
+    const qty = document.getElementById("line-qty").value;
+
+    if (!articleId || !prestationId) {
+        alert("Choisir article + prestation");
+        return;
+    }
+
+    const res = await fetch(API + "/tickets/" + currentTicketId + "/lines", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            article_id: articleId,
+            prestation_id: prestationId,
+            quantite: qty
+        })
+    });
+
+    const line = await res.json();
+
+    if (line.error) {
+        alert(line.error);
+        return;
+    }
+
+    loadLines();
+}
+
+/* -------------------------
+   3. Charger lignes du ticket
+-------------------------- */
+async function loadLines() {
+    const res = await fetch(API + "/tickets/" + currentTicketId + "/lines");
+    const lines = await res.json();
+
+    const tbody = document.getElementById("lines-body");
+    tbody.innerHTML = "";
+
+    let total = 0;
+
+    lines.forEach(l => {
+        const tr = document.createElement("tr");
+
+        total += (Number(l.prix_ttc) * Number(l.quantite));
+
+        tr.innerHTML = `
+            <td>${l.article_nom}</td>
+            <td>${l.prestation_nom}</td>
+            <td>${l.prix_ttc} €</td>
+            <td>${l.quantite}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById("ticket-total").innerText = total.toFixed(2) + " €";
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Administration des magasins</title>
+<style>
+body { font-family: Arial; background:#f4f4f4; padding:20px; }
+.container { background:white; padding:20px; border-radius:8px; max-width:800px; margin:0 auto; box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+h1 { margin-top:0; }
+table { width:100%; border-collapse:collapse; margin-top:15px; font-size:13px; }
+th, td { border:1px solid #ddd; padding:6px; text-align:left; }
+th { background:#f0f0f0; }
+input, textarea { width:100%; padding:6px; margin-top:4px; border-radius:4px; border:1px solid #ccc; box-sizing:border-box; }
+button { padding:8px 12px; border:none; border-radius:4px; cursor:pointer; margin-top:10px; }
+button.primary { background:#0078ff; color:white; }
+button.secondary { background:#555; color:white; }
+.badge { padding:2px 6px; border-radius:4px; font-size:11px; color:white; }
+.badge.actif { background:#28a745; }
+.badge.inactif { background:#dc3545; }
+#result,#error { margin-top:10px; padding:8px; border-radius:5px; font-size:12px; white-space:pre-wrap; display:none; }
+#result { background:#e9ffe9; border:1px solid #55cc55; }
+#error { background:#ffe9e9; border:1px solid #cc5555; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Administration des magasins</h1>
+
+  <h2>Liste des magasins</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Code</th>
+        <th>Nom</th>
+        <th>Ville</th>
+        <th>Téléphone</th>
+        <th>Statut</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="storesBody">
+      <tr><td colspan="7">Chargement...</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="formTitle">Ajouter / Modifier un magasin</h2>
+
+  <input type="hidden" id="store_id">
+
+  <label>Code (ex: JAURES) :</label>
+  <input type="text" id="code">
+
+  <label>Nom :</label>
+  <input type="text" id="nom">
+
+  <label>Adresse :</label>
+  <textarea id="adresse"></textarea>
+
+  <label>Code postal :</label>
+  <input type="text" id="code_postal">
+
+  <label>Ville :</label>
+  <input type="text" id="ville">
+
+  <label>Téléphone :</label>
+  <input type="text" id="telephone">
+
+  <label>Email :</label>
+  <input type="email" id="email">
+
+  <label>Horaires :</label>
+  <textarea id="horaires"></textarea>
+
+  <label>
+    <input type="checkbox" id="actif" checked> Actif
+  </label>
+
+  <button class="primary" onclick="saveStore()">💾 Enregistrer</button>
+  <button class="secondary" onclick="resetForm()">Nouvel enregistrement</button>
+
+  <div id="result"></div>
+  <div id="error"></div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api/stores';
+
+async function loadStores() {
+    const body = document.getElementById('storesBody');
+    body.innerHTML = '<tr><td colspan="7">Chargement...</td></tr>';
+
+    try {
+        const res = await fetch(API);
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+            body.innerHTML = '<tr><td colspan="7">Aucun magasin.</td></tr>';
+            return;
+        }
+
+        body.innerHTML = '';
+
+        data.forEach(store => {
+            const tr = document.createElement('tr');
+
+            tr.innerHTML = `
+                <td>${store.id}</td>
+                <td>${store.code || ''}</td>
+                <td>${store.nom || ''}</td>
+                <td>${store.ville || ''}</td>
+                <td>${store.telephone || ''}</td>
+                <td>
+                  <span class="badge ${store.actif ? 'actif' : 'inactif'}">
+                    ${store.actif ? 'Actif' : 'Inactif'}
+                  </span>
+                </td>
+                <td>
+                  <button onclick="editStore(${store.id})">Modifier</button>
+                  <button onclick="disableStore(${store.id})">Désactiver</button>
+                </td>
+            `;
+            body.appendChild(tr);
+        });
+
+    } catch (err) {
+        console.error('Erreur loadStores:', err);
+        body.innerHTML = '<tr><td colspan="7">Erreur de chargement</td></tr>';
+    }
+}
+
+function resetForm() {
+    document.getElementById('formTitle').textContent = 'Ajouter un magasin';
+    document.getElementById('store_id').value = '';
+    document.getElementById('code').value = '';
+    document.getElementById('nom').value = '';
+    document.getElementById('adresse').value = '';
+    document.getElementById('code_postal').value = '';
+    document.getElementById('ville').value = '';
+    document.getElementById('telephone').value = '';
+    document.getElementById('email').value = '';
+    document.getElementById('horaires').value = '';
+    document.getElementById('actif').checked = true;
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('error').style.display = 'none';
+}
+
+async function saveStore() {
+    const id = document.getElementById('store_id').value;
+    const payload = {
+        code: document.getElementById('code').value,
+        nom: document.getElementById('nom').value,
+        adresse: document.getElementById('adresse').value,
+        code_postal: document.getElementById('code_postal').value,
+        ville: document.getElementById('ville').value,
+        telephone: document.getElementById('telephone').value,
+        email: document.getElementById('email').value,
+        horaires: document.getElementById('horaires').value,
+        actif: document.getElementById('actif').checked
+    };
+
+    const resultBox = document.getElementById('result');
+    const errorBox = document.getElementById('error');
+
+    try {
+        let url = API;
+        let method = 'POST';
+
+        if (id) {
+            url = API + '/' + id;
+            method = 'PUT';
+        }
+
+        const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            errorBox.style.display = 'block';
+            errorBox.textContent = JSON.stringify(data, null, 2);
+            resultBox.style.display = 'none';
+        } else {
+            resultBox.style.display = 'block';
+            resultBox.textContent = JSON.stringify(data, null, 2);
+            errorBox.style.display = 'none';
+            loadStores();
+        }
+
+    } catch (err) {
+        errorBox.style.display = 'block';
+        errorBox.textContent = 'Erreur réseau : ' + err;
+        resultBox.style.display = 'none';
+    }
+}
+
+async function editStore(id) {
+    try {
+        const res = await fetch(API);
+        const data = await res.json();
+        const store = data.find(s => s.id === id);
+        if (!store) return;
+
+        document.getElementById('formTitle').textContent = 'Modifier le magasin #' + id;
+        document.getElementById('store_id').value = store.id;
+        document.getElementById('code').value = store.code || '';
+        document.getElementById('nom').value = store.nom || '';
+        document.getElementById('adresse').value = store.adresse || '';
+        document.getElementById('code_postal').value = store.code_postal || '';
+        document.getElementById('ville').value = store.ville || '';
+        document.getElementById('telephone').value = store.telephone || '';
+        document.getElementById('email').value = store.email || '';
+        document.getElementById('horaires').value = store.horaires || '';
+        document.getElementById('actif').checked = store.actif;
+    } catch (err) {
+        console.error('Erreur editStore:', err);
+    }
+}
+
+async function disableStore(id) {
+    if (!confirm("Désactiver ce magasin ?")) return;
+
+    try {
+        const res = await fetch(API + '/' + id, { method: 'DELETE' });
+        const data = await res.json();
+        console.log('disableStore:', data);
+        loadStores();
+    } catch (err) {
+        console.error('Erreur disableStore:', err);
+    }
+}
+
+// chargement initial
+loadStores();
+</script>
+</body>
+</html>

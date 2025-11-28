@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Recherche client – NIAGARA PRESSING</title>
+    <style>
+        body {
+            margin:0;
+            font-family: system-ui, sans-serif;
+            background:#A6E6FF; /* fond bleu ciel Niagara */
+            color:#0b1120;
+            overflow:hidden;
+        }
+        .app {
+            display:flex;
+            flex-direction:column;
+            height:100vh;
+        }
+        .topbar {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:10px 20px;
+            background:#00A6A6; /* barre Niagara */
+            color:white;
+        }
+        .title {
+            font-size:1.4rem;
+            font-weight:bold;
+        }
+        .btn {
+            border:none;
+            border-radius:999px;
+            padding:8px 16px;
+            font-size:0.95rem;
+            cursor:pointer;
+        }
+        .btn-primary { background:#2563eb;color:white; }
+        .btn-secondary { background:#e5e7eb;color:#0b1120; }
+        .btn-ghost { background:transparent;color:white;border:1px solid rgba(255,255,255,0.5); }
+
+        .content {
+            flex:1;
+            display:flex;
+            padding:10px;
+            gap:10px;
+            box-sizing:border-box;
+        }
+
+        /* GAUCHE : onglets + champs + claviers */
+        .left {
+            flex:0 0 50%;
+            background:#f9fafb;
+            border-radius:12px;
+            padding:10px;
+            display:flex;
+            flex-direction:column;
+            gap:10px;
+            box-sizing:border-box;
+        }
+
+        /* Onglets Anonyme / Nouveau client */
+        .tabs-top {
+            display:flex;
+            gap:10px;
+        }
+        .tab-big {
+            flex:1;
+            font-size:1.1rem;
+            padding:14px 10px;
+            border-radius:999px;
+            border:none;
+            cursor:pointer;
+            font-weight:600;
+        }
+        .tab-anonymous {
+            background:#e5e7eb;
+            color:#111827;
+        }
+        .tab-new {
+            background:#38bdf8;
+            color:white;
+        }
+        .tab-big:active {
+            transform:scale(0.98);
+        }
+
+        .block {
+            background:white;
+            border-radius:10px;
+            padding:10px;
+            box-shadow:0 2px 4px rgba(15,23,42,0.12);
+        }
+        .block-title {
+            font-weight:bold;
+            margin-bottom:4px;
+        }
+        .small { font-size:0.8rem;color:#6b7280; }
+
+        .input-display {
+            width:100%;
+            padding:10px 12px;
+            border-radius:8px;
+            border:3px solid #d1d5db;
+            font-size:1.4rem;
+            margin-bottom:4px;
+            box-sizing:border-box;
+            height:55px; /* hauteur réduite pour tout faire tenir */
+            transition:border-color 0.2s, background 0.2s;
+            outline:none;
+        }
+        .input-display:focus {
+            border-color:#00A6A6; /* champ actif mis en évidence */
+            background:#e0f7ff;
+        }
+
+        .row {
+            display:flex;
+            gap:10px;
+        }
+        .row > .block {
+            flex:1;
+        }
+
+        /* CLAVIERS BAS */
+        .keyboards-bottom {
+            margin-top:auto;
+            display:flex;
+            flex-direction:column;
+            gap:8px;
+        }
+
+        .pads-row {
+            display:flex;
+            gap:10px;
+        }
+        .pads-row > .block {
+            flex:1;
+        }
+
+        .pad {
+            display:grid;
+            grid-template-columns:repeat(3,1fr);
+            gap:6px;
+        }
+        .pad button {
+            width:100%;
+            height:55px;
+            font-size:1.5rem;
+            border:none;
+            border-radius:12px;
+            background:#e5e7eb;
+            cursor:pointer;
+        }
+        .pad button:active {
+            transform:scale(0.97);
+            background:#00A6A6; /* couleur lorsqu'appuyé */
+            color:white;
+        }
+
+        /* CLAVIER AZERTY LARGE */
+        .azerty-wrapper {
+            background:white;
+            border-radius:10px;
+            padding:8px;
+            box-shadow:0 2px 4px rgba(15,23,42,0.12);
+        }
+        .azerty {
+            display:grid;
+            grid-template-columns:repeat(10,1fr);
+            gap:6px;
+        }
+        .azerty button {
+            padding:14px 6px;
+            font-size:1.1rem;
+            border:none;
+            border-radius:8px;
+            background:#e5e7eb;
+            cursor:pointer;
+        }
+        .azerty button.space {
+            grid-column: span 7;
+            text-align:center;
+        }
+        .azerty button.back,
+        .azerty button.raz {
+            grid-column: span 1;
+        }
+        .azerty button:active {
+            transform:scale(0.97);
+            background:#00A6A6; /* couleur lorsqu'appuyé */
+            color:white;
+        }
+
+        /* DROITE : LISTE CLIENTS + CATEGORIES */
+        .right {
+            flex:0 0 50%;
+            background:#f9fafb;
+            border-radius:12px;
+            padding:10px;
+            display:flex;
+            flex-direction:column;
+            box-sizing:border-box;
+        }
+        .right-header {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:6px;
+        }
+        .category-tabs {
+            display:flex;
+            gap:6px;
+            margin-bottom:6px;
+            flex-wrap:wrap;
+        }
+        .cat-btn {
+            padding:4px 10px;
+            border-radius:999px;
+            font-size:0.8rem;
+            border:none;
+            cursor:pointer;
+        }
+        .cat-btn.active {
+            filter:brightness(0.9);
+        }
+
+        .clients-list {
+            flex:1;
+            overflow-y:auto; /* défilement si liste trop grande */
+            display:flex;
+            flex-direction:column;
+        }
+        .client-row {
+            padding:6px 6px;
+            display:flex;
+            align-items:center;
+            cursor:pointer;
+            font-size:1rem;
+            margin:0;
+            border-bottom:1px solid rgba(0,0,0,0.05);
+            min-height:36px;
+            margin-bottom:2px; /* petit espace entre les noms */
+        }
+        .client-row:active {
+            transform:scale(0.99);
+        }
+        .client-main {
+            display:flex;
+            flex-direction:column;
+        }
+        .client-line {
+            font-weight:600;
+        }
+        .client-extra {
+            font-size:0.8rem;
+            color:#374151;
+        }
+        .star {
+            color:#facc15;
+            margin-left:6px;
+        }
+
+        /* Modal nouveau client */
+        .modal-backdrop {
+            position:fixed;
+            inset:0;
+            background:rgba(15,23,42,0.6);
+            display:none;
+            align-items:center;
+            justify-content:center;
+        }
+        .modal {
+            background:white;
+            border-radius:10px;
+            padding:12px;
+            width:380px;
+        }
+        .modal-header {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:6px;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+        <div class="title">NIAGARA PRESSING – Fiche client</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-ghost" onclick="window.location.href='accueil_caisse.html'">⬅ Accueil</button>
+        </div>
+    </div>
+
+    <!-- CONTENU -->
+    <div class="content">
+
+        <!-- GAUCHE : ONGLET + CHAMPS + CLAVIERS -->
+        <div class="left">
+
+            <!-- ONGLET ANONYME / NOUVEAU CLIENT -->
+            <div class="tabs-top">
+                <button class="tab-big tab-anonymous" onclick="selectAnonymous()">Anonyme</button>
+                <button class="tab-big tab-new" onclick="openNewClientModal()">Nouveau client</button>
+            </div>
+
+            <!-- NOM / PRENOM -->
+            <div class="block">
+                <div class="block-title">Nom / Prénom</div>
+                <div class="small">Taper sur une seule ligne (ex : DUPONT Sophie) ou utiliser le clavier.</div>
+                <input id="search-name" class="input-display" placeholder="Nom Prénom" />
+            </div>
+
+            <!-- AZERTY -->
+            <div class="azerty-wrapper">
+                <div class="azerty" id="azerty-pad"></div>
+            </div>
+
+            <!-- CLAVIERS NUMERIQUES EN BAS -->
+            <div class="keyboards-bottom">
+                <div class="pads-row">
+                    <div class="block">
+                        <div class="block-title">Téléphone</div>
+                        <input id="search-phone" class="input-display" placeholder="Téléphone" />
+                        <div class="block-title small">Clavier téléphone</div>
+                        <div class="pad">
+                            <button onclick="padPress('phone','1')">1</button>
+                            <button onclick="padPress('phone','2')">2</button>
+                            <button onclick="padPress('phone','3')">3</button>
+                            <button onclick="padPress('phone','4')">4</button>
+                            <button onclick="padPress('phone','5')">5</button>
+                            <button onclick="padPress('phone','6')">6</button>
+                            <button onclick="padPress('phone','7')">7</button>
+                            <button onclick="padPress('phone','8')">8</button>
+                            <button onclick="padPress('phone','9')">9</button>
+                            <button onclick="padPress('phone','C')">RAZ</button>
+                            <button onclick="padPress('phone','0')">0</button>
+                            <button onclick="padPress('phone','←')">←</button>
+                        </div>
+                    </div>
+                    <div class="block">
+                        <div class="block-title">N° Ticket</div>
+                        <input id="search-ticket" class="input-display" placeholder="N° Ticket" />
+                        <div class="block-title small">Clavier N° Ticket</div>
+                        <div class="pad">
+                            <button onclick="padPress('ticket','1')">1</button>
+                            <button onclick="padPress('ticket','2')">2</button>
+                            <button onclick="padPress('ticket','3')">3</button>
+                            <button onclick="padPress('ticket','4')">4</button>
+                            <button onclick="padPress('ticket','5')">5</button>
+                            <button onclick="padPress('ticket','6')">6</button>
+                            <button onclick="padPress('ticket','7')">7</button>
+                            <button onclick="padPress('ticket','8')">8</button>
+                            <button onclick="padPress('ticket','9')">9</button>
+                            <button onclick="padPress('ticket','C')">RAZ</button>
+                            <button onclick="padPress('ticket','0')">0</button>
+                            <button onclick="padPress('ticket','←')">←</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- DROITE : LISTE CLIENTS + CATEGORIES -->
+        <div class="right">
+            <div class="right-header">
+                <div>
+                    <span style="font-weight:bold;">Clients</span>
+                    <span class="small" id="list-info"></span>
+                </div>
+            </div>
+
+            <div class="category-tabs" id="category-tabs">
+                <!-- boutons catégories générés en JS -->
+            </div>
+
+            <div class="clients-list" id="clients-list"></div>
+        </div>
+
+    </div>
+</div>
+
+<!-- MODAL NOUVEAU CLIENT -->
+<div id="modal-new-client" class="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <div style="font-weight:bold;">Nouveau client</div>
+            <button onclick="closeNewClientModal()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">×</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:0.9rem;">
+            <input id="nc-prenom" placeholder="Prénom" style="padding:6px;border-radius:6px;border:1px solid #d1d5db;">
+            <input id="nc-nom" placeholder="Nom" style="padding:6px;border-radius:6px;border:1px solid #d1d5db;">
+            <input id="nc-tel" placeholder="Téléphone" style="padding:6px;border-radius:6px;border:1px solid #d1d5db;">
+            <input id="nc-email" placeholder="Email" style="padding:6px;border-radius:6px;border:1px solid #d1d5db;">
+            <input id="nc-adresse" placeholder="Adresse / Code postal / Ville" style="padding:6px;border-radius:6px;border:1px solid #d1d5db;">
+            <button class="btn btn-primary" onclick="createClient()">Créer</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+let allClients = [];
+let allTickets = [];
+let categories = [];
+let lastFilter = "name"; // filtre par nom au départ (mais champs vides => tous)
+let categoryFilter = "all";
+
+/* Couleurs par catégorie pour fond des lignes */
+const categoryBgColors = {
+    1: "#E0FFE6", // particulier -> vert
+    2: "#FFECAD", // facturation_ht -> jaune/orange
+    3: "#FFD4D4", // facturation_ttc -> rouge clair
+    4: "#A6E6FF"  // cleanway -> bleu ciel
+};
+
+/* Couleurs par catégorie pour onglets */
+const categoryTabColors = {
+    1: { bg: "#22c55e", color: "#fff" }, // particulier -> vert
+    2: { bg: "#eab308", color: "#000" }, // facturation_ht -> jaune/orange
+    3: { bg: "#ef4444", color: "#fff" }, // facturation_ttc -> rouge
+    4: { bg: "#3b82f6", color: "#fff" }  // cleanway -> bleu
+};
+
+function normalize(str) {
+    return (str || "").toString().trim().toLowerCase();
+}
+function capitalize(str) {
+    if (!str) return "";
+    const s = str.toString().toLowerCase();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function formatPhone(tel) {
+    if (!tel) return "";
+    const digits = tel.replace(/\D/g, "");
+    if (digits.length === 10) {
+        return digits.replace(/(\d{2})(?=\d)/g, "$1.").slice(0,-1);
+    }
+    return tel;
+}
+
+/* Chargement des données */
+async function loadData() {
+    const [rC, rT, rCat] = await Promise.all([
+        fetch(API + "/clients"),
+        fetch(API + "/tickets"),
+        fetch(API + "/client-categories")
+    ]);
+    allClients = await rC.json();
+    allTickets = await rT.json();
+    categories = await rCat.json();
+
+    buildCategoryTabs();
+    applyFilter();
+}
+loadData();
+
+/* Catégories = onglets colorés */
+function buildCategoryTabs() {
+    const cont = document.getElementById("category-tabs");
+    cont.innerHTML = "";
+
+    const btnAll = document.createElement("button");
+    btnAll.className = "cat-btn active";
+    btnAll.textContent = "Tous";
+    btnAll.dataset.value = "all";
+    btnAll.style.background = "#e5e7eb";
+    btnAll.style.color = "#111827";
+    btnAll.onclick = () => setCategoryFilter("all");
+    cont.appendChild(btnAll);
+
+    categories.forEach(cat => {
+        const nameNorm = normalize(cat.nom);
+        const b = document.createElement("button");
+        b.className = "cat-btn";
+        b.textContent = cat.nom;
+        b.dataset.value = cat.id;
+
+        const col = categoryTabColors[cat.id];
+        if (col) {
+            b.style.background = col.bg;
+            b.style.color = col.color;
+        }
+
+        b.onclick = () => setCategoryFilter(cat.id);
+        cont.appendChild(b);
+    });
+}
+function setCategoryFilter(val) {
+    categoryFilter = val;
+    document.querySelectorAll(".cat-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.value === String(val));
+    });
+    applyFilter();
+}
+
+/* Clavier AZERTY pleine largeur */
+const azertyLayout = [
+    "A","Z","E","R","T","Y","U","I","O","P",
+    "Q","S","D","F","G","H","J","K","L","M",
+    "W","X","C","V","B","N","-","'","←","RAZ",
+    "ESPACE"
+];
+const azertyPad = document.getElementById("azerty-pad");
+azertyLayout.forEach(key => {
+    const btn = document.createElement("button");
+    if (key === "ESPACE") {
+        btn.className = "space";
+        btn.textContent = "Espace";
+    } else if (key === "←") {
+        btn.className = "back";
+        btn.textContent = "←";
+    } else if (key === "RAZ") {
+        btn.className = "raz";
+        btn.textContent = "RAZ";
+    } else {
+        btn.textContent = key;
+    }
+    btn.onclick = () => azertyPress(key);
+    azertyPad.appendChild(btn);
+});
+
+function azertyPress(key) {
+    const input = document.getElementById("search-name");
+    let v = input.value;
+
+    if (key === "RAZ") {
+        v = "";
+    } else if (key === "←") {
+        v = v.slice(0, -1);
+    } else if (key === "ESPACE") {
+        v += " ";
+    } else {
+        v += key;
+    }
+    input.value = v;
+    lastFilter = "name";
+    applyFilter();
+}
+
+/* Claviers numériques */
+function padPress(type, val) {
+    const elId = type === "phone" ? "search-phone" : "search-ticket";
+    const el = document.getElementById(elId);
+    let v = el.value;
+    if (val === "C") v = "";
+    else if (val === "←") v = v.slice(0,-1);
+    else v += val;
+    el.value = v;
+    lastFilter = type;
+    applyFilter();
+}
+
+/* Filtrage principal */
+function applyFilter() {
+    let filtered = allClients;
+
+    if (lastFilter === "name") {
+        const q = normalize(document.getElementById("search-name").value);
+        if (q) {
+            filtered = filtered.filter(c =>
+                normalize(c.nom + " " + c.prenom).includes(q)
+            );
+        }
+    } else if (lastFilter === "phone") {
+        const q = document.getElementById("search-phone").value.trim();
+        if (q) {
+            filtered = filtered.filter(c => (c.telephone || "").includes(q));
+        }
+    } else if (lastFilter === "ticket") {
+        const q = document.getElementById("search-ticket").value.trim();
+        if (q) {
+            const id = parseInt(q,10);
+            if (!isNaN(id)) {
+                const t = allTickets.find(t => t.id === id || t.ticket_number === id);
+                if (t) {
+                    filtered = filtered.filter(c => c.id === t.client_id);
+                } else {
+                    filtered = [];
+                }
+            }
+        }
+    }
+
+    if (categoryFilter !== "all") {
+        filtered = filtered.filter(c => String(c.category_id) === String(categoryFilter));
+    }
+
+    renderClients(filtered);
+}
+
+/* Affichage liste clients */
+function renderClients(list) {
+    const cont = document.getElementById("clients-list");
+    const info = document.getElementById("list-info");
+    cont.innerHTML = "";
+
+    info.textContent = ` (${list.length} trouvé(s))`;
+
+    list.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "client-row";
+        div.onclick = () => openClient(c.id);
+
+        const cat = categories.find(cat => cat.id === c.category_id);
+        const catName = cat ? normalize(cat.nom) : "";
+        const bg = categoryBgColors[c.category_id] || "#ffffff";
+        div.style.background = bg;
+
+        const nom = (c.nom || "").toUpperCase();
+        const prenom = capitalize(c.prenom || "");
+        const tel = formatPhone(c.telephone);
+        let cpVille = "";
+        if (c.adresse) {
+            const parts = c.adresse.trim().split(/\s+/);
+            if (parts.length >= 2) {
+                cpVille = parts.slice(-2).join(" ");
+            } else {
+                cpVille = c.adresse;
+            }
+        }
+
+        const star = c.has_fidelity ? '<span class="star">★</span>' : '';
+
+        div.innerHTML = `
+            <div class="client-main">
+                <div class="client-line">
+                    ${nom} ${prenom} — ${tel || "Tél ?"} — ${cpVille || "Ville ?"} ${star}
+                </div>
+            </div>
+        `;
+        cont.appendChild(div);
+    });
+}
+
+/* Ouverture fiche client */
+function openClient(id) {
+    window.location.href = "fiche_client.html?client_id=" + id;
+}
+
+/* Client anonyme : on le cherche, sinon on le crée */
+async function selectAnonymous() {
+    await loadData(); // pour avoir allClients à jour
+    let anon = allClients.find(c => normalize(c.nom) === "anonyme" && normalize(c.prenom) === "client");
+    if (!anon) {
+        const body = {
+            prenom: "CLIENT",
+            nom: "ANONYME",
+            telephone: null,
+            email: null,
+            adresse: null,
+            store_id: 1
+        };
+        const res = await fetch(API + "/clients", {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (!res.ok) {
+            alert("Erreur création client anonyme : " + (json.error || ''));
+            return;
+        }
+        anon = json;
+        allClients.push(anon);
+    }
+    openClient(anon.id);
+}
+
+/* Nouveau client */
+function openNewClientModal() {
+    document.getElementById("modal-new-client").style.display = "flex";
+}
+function closeNewClientModal() {
+    document.getElementById("modal-new-client").style.display = "none";
+}
+async function createClient() {
+    const prenom = document.getElementById("nc-prenom").value.trim();
+    const nom = document.getElementById("nc-nom").value.trim();
+    const telephone = document.getElementById("nc-tel").value.trim() || null;
+    const email = document.getElementById("nc-email").value.trim() || null;
+    const adresse = document.getElementById("nc-adresse").value.trim() || null;
+
+    if (!prenom || !nom) {
+        alert("Prénom et nom obligatoires");
+        return;
+    }
+
+    const body = {
+        prenom,
+        nom,
+        telephone,
+        email,
+        adresse,
+        store_id: 1
+    };
+
+    const res = await fetch(API + "/clients", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body)
+    });
+    const json = await res.json();
+    if (!res.ok) {
+        alert("Erreur création client : " + (json.error || ''));
+        return;
+    }
+
+    allClients.push(json);
+    closeNewClientModal();
+    openClient(json.id);
+}
+
+/* Filtrage aussi au clavier filaire */
+document.getElementById("search-name").addEventListener("input", () => {
+    lastFilter = "name";
+    applyFilter();
+});
+document.getElementById("search-phone").addEventListener("input", () => {
+    lastFilter = "phone";
+    applyFilter();
+});
+document.getElementById("search-ticket").addEventListener("input", () => {
+    lastFilter = "ticket";
+    applyFilter();
+});
+</script>
+</body>
+</html>

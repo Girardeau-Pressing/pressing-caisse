@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Pressing Caisse – Tableau de bord</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            margin: 0;
+            background: #f0f2f5;
+        }
+        header {
+            background: #2563eb;
+            color: white;
+            padding: 15px;
+            font-size: 1.4rem;
+        }
+        .container {
+            padding: 20px;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .menu-item {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+        }
+        .menu-item:hover {
+            background: #e8efff;
+            transform: translateY(-4px);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    💧 Pressing Caisse – Tableau de bord
+</header>
+
+<div class="container">
+    <h2>Bienvenue 👋</h2>
+    <p>Sélectionnez une action pour utiliser le logiciel.</p>
+
+    <div class="menu-grid">
+
+        <div class="menu-item" onclick="go('new-ticket.html')">
+            ➕ Nouveau ticket
+        </div>
+
+        <div class="menu-item" onclick="go('tickets_list.html')">
+            🧾 Liste des tickets
+        </div>
+
+        <div class="menu-item" onclick="go('payment.html')">
+            💰 Paiement
+        </div>
+
+        <div class="menu-item" onclick="go('scan_preparation.html')">
+            🎛 Scan préparation
+        </div>
+
+        <div class="menu-item" onclick="go('scan_restitution.html')">
+            🎫 Scan restitution
+        </div>
+
+        <div class="menu-item" onclick="go('admin.html')">
+            🔧 Administration
+        </div>
+
+    </div>
+</div>
+
+<script>
+function go(page) {
+    window.location.href = page;
+}
+</script>
+
+</body>
+</html>

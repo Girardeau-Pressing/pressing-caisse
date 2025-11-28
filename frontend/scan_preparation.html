@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Scan Préparation – Pressing</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background:#f5f5f5; padding:20px; }
+        .card {
+            background:white; padding:20px; border-radius:8px;
+            box-shadow:0 2px 5px rgba(0,0,0,0.1); margin-bottom:20px;
+            max-width:500px;
+        }
+        input {
+            width:100%; padding:12px; margin-top:10px; border-radius:6px;
+            border:1px solid #ccc; font-size:1.2rem;
+        }
+        button {
+            padding:10px 15px; border:none; cursor:pointer; border-radius:6px;
+            font-size:1rem;
+        }
+        .primary { background:#2563eb; color:white; }
+        .secondary { background:#e5e7eb; }
+
+        .success { background:#e8ffed; padding:10px; border-radius:6px; color:#15803d; }
+        .error { background:#ffecec; padding:10px; border-radius:6px; color:#b91c1c; }
+
+        .big { font-size:2rem; margin:0; }
+    </style>
+</head>
+<body>
+
+<button onclick="location.href='index.html'" class="secondary">⬅ Retour</button>
+
+<h1>Scan Préparation</h1>
+
+<div class="card">
+    <p>Scannez un ticket pour le passer en <strong>PRÊT</strong>.</p>
+    <input id="barcode" placeholder="Scan ticket..." autofocus>
+</div>
+
+<div id="result"></div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+// Quand on scanne (ou tape Entrée)
+document.getElementById("barcode").addEventListener("keyup", e => {
+    if (e.key === "Enter") processScan();
+});
+
+async function processScan() {
+    const code = document.getElementById("barcode").value.trim();
+    if (!code) return;
+
+    document.getElementById("barcode").value = ""; // reset
+
+    // Appel à l’API
+    const res = await fetch(API + "/tickets/scan-preparation", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ barcode: code })
+    });
+
+    const json = await res.json();
+
+    // Affichage message
+    const div = document.getElementById("result");
+    div.innerHTML = "";
+
+    if (!res.ok) {
+        div.innerHTML = `<div class="error"><strong>Erreur :</strong> ${json.error}</div>`;
+        return;
+    }
+
+    let html = `
+        <div class="success">
+            <p class="big">✔ Ticket passé en PRÊT</p>
+            <p><strong>Ticket :</strong> #${json.ticket_id}</p>
+    `;
+
+    // Si convoyeur utilisé
+    if (json.convoyeur_slot) {
+        html += `
+            <p><strong>Case convoyeur :</strong> 
+                ${json.convoyeur_slot.slot_number} (${json.convoyeur_slot.id})
+            </p>
+        `;
+    }
+
+    html += `</div>`;
+
+    div.innerHTML = html;
+
+    // Refocus pour scan suivant
+    document.getElementById("barcode").focus();
+}
+</script>
+
+</body>
+</html>

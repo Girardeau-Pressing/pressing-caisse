@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Gestion des prestations par article</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #f4f4f4;
+}
+header {
+    background: #0078FF;
+    color: white;
+    padding: 15px 20px;
+}
+main {
+    display: flex;
+    padding: 20px;
+    gap: 20px;
+}
+.panel-left {
+    flex: 1;
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.panel-left h2 {
+    margin-top: 0;
+}
+label {
+    display: block;
+    margin-top: 10px;
+}
+select, input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+}
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    background: #0078FF;
+    color: white;
+    cursor: pointer;
+    margin-top: 15px;
+}
+button.secondary {
+    background: #555;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 13px;
+}
+table th, table td {
+    border: 1px solid #ddd;
+    padding: 5px;
+    text-align: center;
+}
+table th {
+    background: #f0f0f0;
+}
+
+/* Slide-in panel à droite */
+#slidePanel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 350px;
+    height: 100%;
+    background: #ffffff;
+    box-shadow: -3px 0 8px rgba(0,0,0,0.2);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    box-sizing: border-box;
+    z-index: 1000;
+}
+#slidePanel.open {
+    transform: translateX(0);
+}
+#slidePanel h3 {
+    margin-top: 0;
+}
+#overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.3);
+    display: none;
+    z-index: 999;
+}
+#overlay.show {
+    display: block;
+}
+.info {
+    font-size: 11px;
+    color: #555;
+    margin-top: 5px;
+}
+.badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    color: white;
+    margin-left: 4px;
+}
+.badge.default {
+    background: #28a745;
+}
+.badge.suggested {
+    background: #ffc107;
+}
+#result, #error {
+    margin-top: 10px;
+    padding: 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    display: none;
+}
+#result {
+    background: #e9ffe9;
+    border: 1px solid #55cc55;
+}
+#error {
+    background: #ffe9e9;
+    border: 1px solid #cc5555;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Gestion des prestations par article</h1>
+</header>
+
+<main>
+    <div class="panel-left">
+        <h2>Articles & prestations</h2>
+
+        <label>Article :</label>
+        <select id="articleSelect"></select>
+
+        <button onclick="openPanel()">➕ Ajouter / configurer une prestation</button>
+
+        <h3>Prestations déjà configurées pour cet article</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Prestation</th>
+                    <th>Prix TTC (€)</th>
+                    <th>Prix HT (€)</th>
+                    <th>Points CleanWay</th>
+                    <th>TVA (%)</th>
+                    <th>Flags</th>
+                </tr>
+            </thead>
+            <tbody id="articlePrestationsBody">
+                <tr><td colspan="6">Aucune prestation définie pour cet article.</td></tr>
+            </tbody>
+        </table>
+
+        <div id="result"></div>
+        <div id="error"></div>
+    </div>
+</main>
+
+<!-- Overlay sombre -->
+<div id="overlay" onclick="closePanel()"></div>
+
+<!-- Panneau coulissant à droite -->
+<div id="slidePanel">
+    <h3>Ajouter / modifier une prestation pour l'article</h3>
+    <p id="currentArticleInfo" style="font-size:12px;color:#555;"></p>
+
+    <label>Prestation :</label>
+    <select id="prestationSelect"></select>
+
+    <label>Prix TTC (€) :</label>
+    <input type="number" step="0.01" id="prix_ttc">
+
+    <label>Prix HT (€) :</label>
+    <input type="number" step="0.01" id="prix_ht">
+
+    <label>Points CleanWay :</label>
+    <input type="number" step="0.01" id="cleanway_points">
+
+    <div class="info">
+        💡 Conseil : ne renseigne qu’un seul champ (TTC <strong>ou</strong> HT <strong>ou</strong> Points CleanWay).  
+        Le serveur calculera automatiquement les autres avec la TVA et la valeur du point.
+    </div>
+
+    <label style="margin-top:10px;">
+        <input type="checkbox" id="is_default"> Prestation par défaut pour cet article
+    </label>
+
+    <label>
+        <input type="checkbox" id="is_suggested"> Prestation suggérée (proposée automatiquement)
+    </label>
+
+    <div class="info">
+        Les prestations “par défaut” seront pré-cochées sur le ticket.  
+        Les prestations “suggérées” pourront être proposées automatiquement dans l’interface finale.
+    </div>
+
+    <button onclick="saveArticlePrestation()">💾 Enregistrer cette prestation</button>
+    <button class="secondary" onclick="closePanel()">Fermer</button>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:3000/api';
+
+let articles = [];
+let prestations = [];
+
+// Chargement initial
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadArticles();
+    await loadPrestations();
+
+    const articleSelect = document.getElementById('articleSelect');
+    if (articleSelect.value) {
+        loadArticlePrestations(articleSelect.value);
+    }
+});
+
+// Chargement des articles
+async function loadArticles() {
+    try {
+        const res = await fetch(API_BASE + '/articles');
+        const data = await res.json();
+        articles = data;
+
+        const sel = document.getElementById('articleSelect');
+        sel.innerHTML = '';
+
+        data.forEach(a => {
+            const opt = document.createElement('option');
+            opt.value = a.id;
+            opt.textContent = a.nom + (a.category_name ? ' (' + a.category_name + ')' : '');
+            sel.appendChild(opt);
+        });
+
+        sel.onchange = () => {
+            loadArticlePrestations(sel.value);
+        };
+
+    } catch (err) {
+        console.error('Erreur chargement articles :', err);
+        alert('Erreur lors du chargement des articles');
+    }
+}
+
+// Chargement des prestations
+async function loadPrestations() {
+    try {
+        const res = await fetch(API_BASE + '/prestations');
+        const data = await res.json();
+        prestations = data;
+
+        const sel = document.getElementById('prestationSelect');
+        sel.innerHTML = '';
+
+        data.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            let label = p.nom;
+            if (p.is_default) label += ' [défaut]';
+            if (p.is_suggested) label += ' [suggérée]';
+            opt.textContent = label;
+            sel.appendChild(opt);
+        });
+
+    } catch (err) {
+        console.error('Erreur chargement prestations :', err);
+        alert('Erreur lors du chargement des prestations');
+    }
+}
+
+// Charger les prestations déjà configurées pour un article
+async function loadArticlePrestations(articleId) {
+    const tbody = document.getElementById('articlePrestationsBody');
+    tbody.innerHTML = '<tr><td colspan="6">Chargement...</td></tr>';
+
+    try {
+        const res = await fetch(API_BASE + '/article-prestations/article/' + articleId);
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6">Aucune prestation définie pour cet article.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(ap => {
+            const tr = document.createElement('tr');
+
+            const flags = [];
+            if (ap.is_default) flags.push('<span class="badge default">Défaut</span>');
+            if (ap.is_suggested) flags.push('<span class="badge suggested">Suggérée</span>');
+
+            tr.innerHTML = `
+                <td>${ap.prestation_nom}</td>
+                <td>${ap.prix_ttc !== null ? ap.prix_ttc.toFixed(2) : ''}</td>
+                <td>${ap.prix_ht !== null ? ap.prix_ht.toFixed(2) : ''}</td>
+                <td>${ap.cleanway_points !== null ? ap.cleanway_points : ''}</td>
+                <td>${ap.tva !== null ? ap.tva : ''}</td>
+                <td>${flags.join(' ')}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+    } catch (err) {
+        console.error('Erreur chargement article-prestations :', err);
+        tbody.innerHTML = '<tr><td colspan="6">Erreur de chargement.</td></tr>';
+    }
+}
+
+// Ouvrir le panneau coulissant
+function openPanel() {
+    const articleSelect = document.getElementById('articleSelect');
+    const articleId = articleSelect.value;
+    if (!articleId) {
+        alert('Sélectionne d’abord un article.');
+        return;
+    }
+
+    const article = articles.find(a => a.id == articleId);
+    const info = document.getElementById('currentArticleInfo');
+    info.textContent = 'Article sélectionné : ' + (article ? article.nom : ('ID ' + articleId));
+
+    // Reset des champs
+    document.getElementById('prix_ttc').value = '';
+    document.getElementById('prix_ht').value = '';
+    document.getElementById('cleanway_points').value = '';
+    document.getElementById('is_default').checked = false;
+    document.getElementById('is_suggested').checked = false;
+
+    document.getElementById('slidePanel').classList.add('open');
+    document.getElementById('overlay').classList.add('show');
+}
+
+// Fermer le panneau coulissant
+function closePanel() {
+    document.getElementById('slidePanel').classList.remove('open');
+    document.getElementById('overlay').classList.remove('show');
+}
+
+// Enregistrer une prestation pour l'article courant
+async function saveArticlePrestation() {
+    const articleSelect = document.getElementById('articleSelect');
+    const articleId = articleSelect.value;
+    const prestationId = document.getElementById('prestationSelect').value;
+    const prix_ttc = document.getElementById('prix_ttc').value;
+    const prix_ht = document.getElementById('prix_ht').value;
+    const cleanway_points = document.getElementById('cleanway_points').value;
+    const is_default = document.getElementById('is_default').checked;
+    const is_suggested = document.getElementById('is_suggested').checked;
+
+    const resultBox = document.getElementById('result');
+    const errorBox = document.getElementById('error');
+
+    if (!articleId || !prestationId) {
+        alert('Article et prestation sont obligatoires.');
+        return;
+    }
+
+    const body = {
+        article_id: Number(articleId),
+        prestation_id: Number(prestationId),
+        prix_ttc: prix_ttc || null,
+        prix_ht: prix_ht || null,
+        cleanway_points: cleanway_points || null,
+        is_default,
+        is_suggested
+    };
+
+    try {
+        const res = await fetch(API_BASE + '/article-prestations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            errorBox.style.display = 'block';
+            errorBox.textContent = JSON.stringify(data, null, 2);
+            resultBox.style.display = 'none';
+        } else {
+            resultBox.style.display = 'block';
+            resultBox.textContent = JSON.stringify(data, null, 2);
+            errorBox.style.display = 'none';
+            closePanel();
+            loadArticlePrestations(articleId);
+        }
+
+    } catch (err) {
+        errorBox.style.display = 'block';
+        errorBox.textContent = 'Erreur réseau : ' + err;
+        resultBox.style.display = 'none';
+    }
+}
+</script>
+
+</body>
+</html>
